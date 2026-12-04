@@ -1,0 +1,30 @@
+{
+  "name": "lines-code-counter",
+  "version": "0.1.0",
+  "description": "Who wrote the code that is still alive: per-author line composition of a git repo over time, as one self-contained HTML report.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "lcc": "dist/cli/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}
