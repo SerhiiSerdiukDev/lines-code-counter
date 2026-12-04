@@ -1,0 +1,60 @@
+{
+  "slug": "_scaffold",
+  "smoke_test": "npm ci && npm run build && node dist/cli/main.js --version exits 0 && npm test is green && npm run lint && npm run typecheck pass. No migration step: no datastore (ADR-0003).",
+  "tasks": [
+    {
+      "id": "S1",
+      "title": "Create package.json, tsconfig (strict, ESM, Node 24), the src/ module folders and the CLI entry point",
+      "layer": "scaffold",
+      "deps": [],
+      "acs": [],
+      "dod": "npm run build compiles to dist/; `node dist/cli/main.js --version` prints the package version and exits 0; package.json has bin `lcc`, engines node >=24, and scripts build/test/lint/typecheck; src/{cli,config,git,analysis,report,shared}/ exist, each with an index.ts",
+      "files_hint": ["package.json", "tsconfig.json", "src/cli/main.ts", "src/config/", "src/git/", "src/analysis/", "src/report/", "src/shared/"]
+    },
+    {
+      "id": "S2",
+      "title": "Add the AppError base and exit-code mapping in the composition root",
+      "layer": "scaffold",
+      "deps": ["S1"],
+      "acs": [],
+      "dod": "src/shared/errors.ts exports AppError(code, message); main.ts catches it, prints one stderr line and exits with the mapped non-zero code; an unknown flag exits non-zero with a usage message",
+      "files_hint": ["src/shared/errors.ts", "src/cli/main.ts"]
+    },
+    {
+      "id": "S3",
+      "title": "Set up the vitest harness with a unit smoke test and an integration smoke test on a temp git repo",
+      "layer": "scaffold",
+      "deps": ["S1", "S2"],
+      "acs": [],
+      "dod": "npm test is green. test/unit/smoke.test.ts covers a trivial pure function. test/integration/cli.smoke.test.ts builds a temp git repo with one commit (fixed GIT_AUTHOR_*/GIT_COMMITTER_* env), runs the CLI `--version` and asserts exit 0, and asserts that an unknown flag exits non-zero. A shared temp-repo helper lives in test/helpers/",
+      "files_hint": ["vitest.config.ts", "test/unit/smoke.test.ts", "test/integration/cli.smoke.test.ts", "test/helpers/tempRepo.ts"]
+    },
+    {
+      "id": "S4",
+      "title": "Configure eslint (typescript-eslint, flat config) and the typecheck script",
+      "layer": "scaffold",
+      "deps": ["S1"],
+      "acs": [],
+      "dod": "npm run lint and npm run typecheck (tsc --noEmit) both pass on the skeleton",
+      "files_hint": ["eslint.config.js", "package.json"]
+    },
+    {
+      "id": "S5",
+      "title": "Add the GitHub Actions CI workflow (install, lint, typecheck, test, build) on Node 24",
+      "layer": "scaffold",
+      "deps": ["S3", "S4"],
+      "acs": [],
+      "dod": "The workflow YAML is valid and its steps run exactly npm ci / npm run lint / npm run typecheck / npm test / npm run build, matching architecture-map.md build_cmd/test_cmd/lint_cmd",
+      "files_hint": [".github/workflows/ci.yml"]
+    },
+    {
+      "id": "S6",
+      "title": "Write CLAUDE.md from the foundation conventions",
+      "layer": "scaffold",
+      "deps": ["S1"],
+      "acs": [],
+      "dod": "CLAUDE.md states the commands, the module layout and dependency direction, error, test and child-process conventions, the read-only-to-target-repo rule and the single-chart-library rule. It matches docs/architecture-map.md and links ADR-0001..0004",
+      "files_hint": ["CLAUDE.md"]
+    }
+  ]
+}
