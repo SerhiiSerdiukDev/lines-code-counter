@@ -574,7 +574,7 @@
         "docs/features/lines-code-counter/contracts/cli.md"
       ],
       "file": "docs/features/lines-code-counter/tasks/t25-author-series-selection-and-labels.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T26",

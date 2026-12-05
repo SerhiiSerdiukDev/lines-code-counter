@@ -143,7 +143,7 @@ src/
 **The report model (the `analysis` → `report` contract, ADR-0006).** The model is a plain, serialisable object holding:
 - the analysed repository root, and the checked-out commit and its date;
 - the current-composition tables by file type and by author, with every row, its count and its share, and each author's name and email;
-- four chart views (monthly and yearly × file type and author). Each view carries ordered period labels, at most eleven series (ten largest at the latest sample point plus «others»), the total per period and an incomplete-last-year flag;
+- four chart views (monthly and yearly × file type and author). Each view carries ordered period labels, at most eleven series (ten named by contracts/cli.md D5 — current first by latest value, then departed by peak — plus «others»), the total per period and an incomplete-last-year flag;
 - the ignore patterns in effect, the number of files excluded as binary, and the alias-list overrides of the repository's mailmap.
 
 The browser script only selects among the precomputed views. It computes nothing that an acceptance criterion depends on.
@@ -363,7 +363,7 @@ sequenceDiagram
     end
     S->>S: build monthly views, and yearly views from each year's December or latest point, never a sum
     S->>S: mark a last year that ends before December as incomplete
-    S->>S: keep the ten largest series at the latest point and group the rest into others
+    S->>S: keep ten series (current by latest value, then departed by peak) and group the rest into others
     Note over C,S: Postcondition: four precomputed views (monthly or yearly, file type or author) in the report model, totals equal at every point
 ```
 

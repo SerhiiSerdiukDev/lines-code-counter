@@ -233,7 +233,7 @@ interface ChartView {
   dimension: 'fileType' | 'author';
   /** Ascending, contiguous, no gaps. 'YYYY-MM' (monthly) or 'YYYY' (yearly), UTC. */
   periods: string[];
-  /** ≤ 11 entries: the ten largest at the latest period, then 'others' only when there are more than ten. */
+  /** ≤ 11 entries: up to ten named series selected and ordered by D5, then 'others' only when entries are left over. */
   series: Series[];
   /** totals[i] = surviving lines at periods[i]; same length as periods. */
   totals: number[];
@@ -260,7 +260,7 @@ interface Series {
 | D2 | A yearly value is the composition at that year's December sample point, or at the checked-out commit for the last year. It is never a sum. | AC-09, AC-09b |
 | D3 | `incompleteLastPeriod` is `true` only for yearly views whose last year ends before December | AC-09b |
 | D4 | For every period `i`: `Σ series[*].values[i] === totals[i]`. The file-type and author views of one granularity have identical `totals`. | AC-04, AC-12 |
-| D5 | Series order: the value at the latest period, descending, with ties by `key` ascending. «Others» is last. With ≤ 10 entries there is no «others» series. | AC-11, sad.md §8 Determinism |
+| D5 | Series selection and order: first the keys present at the latest period (value there > 0), by that value descending; then the keys gone by the latest period, by their peak value over all periods descending; ties by `key` ascending in both groups. The first ten are named series; «others» is last and sums the rest, and exists only when there is a rest. Named labels are distinct: when two share a label, or a label is `Others`, those series use `Name <email>`. | AC-11, sad.md §8 Determinism, review F-02, F-17 |
 | D6 | Size: 4 views × ≤ 11 series × ≤ periods. The full author and file-type lists appear only in the HTML tables. | NFR report size ≤ 5 MB, ADR-0006 |
 
 ### 9.4 HTML-rendered content the report must carry

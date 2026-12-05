@@ -66,7 +66,7 @@ export function renderCharts(): ChartsRender {
         'line-chart',
         'line',
         'Surviving lines over time',
-        'One point per month (or per year: the composition at December, or at the checked-out commit for the last year). The ten largest series at the latest point are shown; the rest are grouped as Others.',
+        'One point per month (or per year: the composition at December, or at the checked-out commit for the last year). Up to ten series are shown: those present at the latest point, largest first, then earlier ones by their peak; the rest are grouped as Others.',
       ),
       chartSection(
         'stacked-chart',

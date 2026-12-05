@@ -135,6 +135,68 @@ describe('analysis/views — buildViews', () => {
     expect(others).toEqual({ key: '(others)', label: 'Others', isOthers: true, values: [1000 + 1, 0 + 11] });
     for (const view of all(views)) expect(view.series.length).toBeLessThanOrEqual(11);
   });
+
+  /** Authors `c0…c<n-1>` present at the latest period with c_i = 100 - i lines, plus `departed` gone by then. */
+  function currentPlusDeparted(current: number, departedPeaks: Record<string, number[]>): MonthComposition[] {
+    const now: Record<string, number> = Object.fromEntries(Array.from({ length: current }, (_, i) => [`c${String(i).padStart(2, '0')}@example.test`, 100 - i]));
+    const periods = Math.max(1, ...Object.values(departedPeaks).map((v) => v.length));
+    const points: MonthComposition[] = [];
+    for (let p = 0; p < periods; p += 1) {
+      const byAuthor = { ...now };
+      for (const [key, values] of Object.entries(departedPeaks)) byAuthor[key] = values[p] ?? 0;
+      const total = Object.values(byAuthor).reduce((a, b) => a + b, 0);
+      points.push({ month: `2023-${String(p + 1).padStart(2, '0')}`, composition: comp({ '.ts': total }, byAuthor) });
+    }
+    const total = Object.values(now).reduce((a, b) => a + b, 0);
+    points.push({ month: `2023-${String(periods + 1).padStart(2, '0')}`, composition: comp({ '.ts': total }, now) });
+    return points;
+  }
+  const people = (keys: string[]) => new Map(keys.map((k) => [k, { name: k.split('@')[0] ?? k, email: k }]));
+  const keysOf = (points: MonthComposition[]): string[] => [...new Set(points.flatMap((p) => [...p.composition.byAuthor.keys()]))];
+
+  it('D5: current authors first, then departed ones by peak (ties by key), the rest in Others (review F-02)', () => {
+    const points = currentPlusDeparted(8, {
+      'd1@example.test': [3, 1],
+      'd2@example.test': [10, 50],
+      'd3@example.test': [7, 0],
+      'd4@example.test': [50, 2],
+    });
+    const series = buildViews(points, people(keysOf(points))).monthlyAuthor.series;
+    expect(series.map((s) => s.key)).toEqual([
+      ...Array.from({ length: 8 }, (_, i) => `c0${i}@example.test`),
+      'd2@example.test',
+      'd4@example.test',
+      '(others)',
+    ]);
+    expect(series.at(-1)?.values).toEqual([3 + 7, 1 + 0, 0]);
+  });
+
+  it('D5: departed authors fill free slots with no Others when everyone fits (review F-02)', () => {
+    const points = currentPlusDeparted(3, { 'zz@example.test': [9], 'aa@example.test': [5] });
+    const series = buildViews(points, people(keysOf(points))).monthlyAuthor.series;
+    expect(series.map((s) => s.key)).toEqual(['c00@example.test', 'c01@example.test', 'c02@example.test', 'zz@example.test', 'aa@example.test']);
+  });
+
+  it('D5: with more than ten current authors no departed author takes a slot (review F-02)', () => {
+    const points = currentPlusDeparted(11, { 'big@example.test': [10_000] });
+    const series = buildViews(points, people(keysOf(points))).monthlyAuthor.series;
+    expect(series.slice(0, 10).map((s) => s.key)).toEqual(Array.from({ length: 10 }, (_, i) => `c${String(i).padStart(2, '0')}@example.test`));
+    expect(series[10]).toMatchObject({ key: '(others)', values: [10_000 + 90, 90] });
+  });
+
+  it('labels same-name authors and a real "Others" with their address (review F-17)', () => {
+    const authors = new Map([
+      ['s1@example.test', { name: 'Sam', email: 's1@example.test' }],
+      ['s2@example.test', { name: 'Sam', email: 'S2@example.test' }],
+      ['o@example.test', { name: 'Others', email: 'o@example.test' }],
+      ['u@example.test', { name: 'Unique', email: 'u@example.test' }],
+    ]);
+    const views = buildViews(
+      [{ month: '2024-01', composition: comp({ '.ts': 10 }, { 's1@example.test': 4, 's2@example.test': 3, 'o@example.test': 2, 'u@example.test': 1 }) }],
+      authors,
+    );
+    expect(views.monthlyAuthor.series.map((s) => s.label)).toEqual(['Sam <s1@example.test>', 'Sam <S2@example.test>', 'Others <o@example.test>', 'Unique']);
+  });
 });
 
 describe('analysis/views — checkViewTotals', () => {

@@ -195,7 +195,7 @@ Traceability and decisions taken in this session:
 
 **Given** more than ten authors (or file types) at the latest sample point
 **When** the team lead views a chart by author (or by file type)
-**Then** the chart shows the ten largest at the latest sample point as separate series and groups the rest into one «others» series (with ten or fewer, every one is its own series and there is no «others»), while the tables still list every author and file type individually
+**Then** the chart shows ten separate series at most: first those present at the latest sample point, largest there first; then, in any slots still free, those gone by the latest sample point, largest by their peak first (ties by key). The rest are grouped into one «others» series, which appears only when something is left over. The tables still list every author and file type individually. Two series never share a legend label: authors who share a name, or an author named «Others», are shown as «Name <email>» (review 2026-12-05, F-02 owner decision, F-17)
 
 ### AC-12 (US-05) — happy path
 
