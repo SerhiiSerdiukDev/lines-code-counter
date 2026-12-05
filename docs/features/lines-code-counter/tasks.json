@@ -688,7 +688,7 @@
         "docs/features/lines-code-counter/contracts/cli.md"
       ],
       "file": "docs/features/lines-code-counter/tasks/t31-report-write-mode-and-temp-safety.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T32",

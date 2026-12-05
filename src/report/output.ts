@@ -3,8 +3,9 @@
  * write — a temporary file beside the target renamed over it, so a failure never touches an
  * existing report (AC-02, AC-02b, AC-19).
  */
+import { randomBytes } from 'node:crypto';
 import { constants, unlinkSync } from 'node:fs';
-import { access, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { access, open, realpath, rename, stat, unlink, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
 import { AppError } from '../shared/errors.js';
@@ -29,7 +30,42 @@ function reasonOf(err: unknown): string {
   const code = (err as NodeJS.ErrnoException).code;
   if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') return 'permission denied';
   if (code === 'ENOENT') return 'the folder does not exist';
+  if (code === 'ENOSPC') return 'no space left on the device';
   return code ?? (err instanceof Error ? err.message : String(err));
+}
+
+/** A new report is private to its owner; a replaced one keeps its mode (review F-16). */
+const NEW_REPORT_MODE = 0o600;
+const TEMP_ATTEMPTS = 5;
+
+/** Write failures the team lead can act on → PERMISSION_DENIED "cannot write …" (review F-19). */
+function writeError(dir: string, path: string, err: unknown): unknown {
+  const code = (err as NodeJS.ErrnoException).code;
+  if (code === 'EISDIR' || code === 'ENOTEMPTY' || code === 'EEXIST') {
+    return new AppError('PERMISSION_DENIED', `cannot write ${quoteForTerminal(path)}: it is a folder`);
+  }
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS' || code === 'ENOENT' || code === 'ENOSPC') {
+    return new AppError('PERMISSION_DENIED', `cannot write ${quoteForTerminal(dir)}: ${reasonOf(err)}`);
+  }
+  return err;
+}
+
+/**
+ * Creates a fresh temp file beside `path` under an unpredictable name; never opens an existing one.
+ * The name is registered for interrupt cleanup before the file exists, so no moment has the file
+ * on disk but unknown to `removePendingTemps`; a name that turns out to be taken is unregistered.
+ */
+async function createTemp(path: string): Promise<{ temp: string; handle: FileHandle }> {
+  for (let attempt = 1; ; attempt += 1) {
+    const temp = join(dirname(path), `.${basename(path)}.${randomBytes(8).toString('hex')}.tmp`);
+    pending.add(temp);
+    try {
+      return { temp, handle: await open(temp, 'wx', NEW_REPORT_MODE) };
+    } catch (err) {
+      pending.delete(temp);
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST' || attempt === TEMP_ATTEMPTS) throw err;
+    }
+  }
 }
 
 export interface OutputAdapter {
@@ -69,25 +105,29 @@ export function createOutputAdapter(): OutputAdapter {
 
     async writeAtomic(path, content) {
       const dir = dirname(path);
-      const temp = join(dir, `.${basename(path)}.${process.pid}.tmp`);
-      const replaced = await stat(path).then(
-        (s) => s.isFile(),
-        () => false,
-      );
-      pending.add(temp);
+      const existing = await stat(path).catch(() => undefined);
+      const replaced = existing?.isFile() === true;
+      const mode = existing !== undefined && replaced ? existing.mode & 0o7777 : NEW_REPORT_MODE;
+      let temp: string | undefined;
       try {
-        await writeFile(temp, content, { encoding: 'utf8', flag: 'wx', mode: 0o644 });
+        const created = await createTemp(path);
+        temp = created.temp;
+        try {
+          await created.handle.writeFile(content, 'utf8');
+          await created.handle.chmod(mode);
+        } finally {
+          await created.handle.close();
+        }
         await rename(temp, path);
         pending.delete(temp);
         return { replaced };
       } catch (err) {
-        await unlink(temp).catch(() => undefined);
-        pending.delete(temp);
-        const code = (err as NodeJS.ErrnoException).code;
-        if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS' || code === 'ENOENT') {
-          throw new AppError('PERMISSION_DENIED', `cannot write ${quoteForTerminal(dir)}: ${reasonOf(err)}`);
+        // Only a temp file this call created is ever removed.
+        if (temp !== undefined) {
+          await unlink(temp).catch(() => undefined);
+          pending.delete(temp);
         }
-        throw err;
+        throw writeError(dir, path, err);
       }
     },
   };

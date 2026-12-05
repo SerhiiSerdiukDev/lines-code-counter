@@ -51,8 +51,52 @@ describe('report/output — createOutputAdapter', () => {
     }
   });
 
-  it('removes pending temp files on demand (interrupt cleanup)', () => {
-    expect(() => removePendingTemps()).not.toThrow();
+  it('creates a new report readable by its owner only (review F-16)', async () => {
+    const target = join(root, 'private.html');
+    await out.writeAtomic(target, 'x');
+    expect(statSync(target).mode & 0o777).toBe(0o600);
+  });
+
+  it("keeps a replaced report's permission bits (review F-16)", async () => {
+    for (const mode of [0o600, 0o640, 0o644]) {
+      const target = join(root, `mode-${mode.toString(8)}.html`);
+      writeFileSync(target, 'old');
+      chmodSync(target, mode);
+      await out.writeAtomic(target, 'new');
+      expect(statSync(target).mode & 0o777).toBe(mode);
+    }
+  });
+
+  it('never touches a file that happens to have the old predictable temp name (review F-19)', async () => {
+    const dir = join(root, 'squat');
+    mkdirSync(dir);
+    const squatter = join(dir, `.r.html.${process.pid}.tmp`);
+    writeFileSync(squatter, 'not ours');
+    expect(await out.writeAtomic(join(dir, 'r.html'), 'report')).toEqual({ replaced: false });
+    expect(readFileSync(squatter, 'utf8')).toBe('not ours');
+    expect(readFileSync(join(dir, 'r.html'), 'utf8')).toBe('report');
+  });
+
+  it('reports a folder at the target as "cannot write" and leaves no temp file (review F-19, F-20)', async () => {
+    const dir = join(root, 'folder-target');
+    mkdirSync(join(dir, 'r.html'), { recursive: true });
+    writeFileSync(join(dir, 'r.html', 'keep.txt'), 'keep');
+    const err = await out.writeAtomic(join(dir, 'r.html'), 'report').catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'PERMISSION_DENIED', message: `cannot write ${JSON.stringify(join(dir, 'r.html'))}: it is a folder` });
+    expect(readdirSync(dir)).toEqual(['r.html']);
+    expect(readdirSync(join(dir, 'r.html'))).toEqual(['keep.txt']);
+  });
+
+  it('removes the temp file of a write still in progress (interrupt cleanup, review F-20)', async () => {
+    const dir = join(root, 'interrupt');
+    mkdirSync(dir);
+    const temps = (): string[] => readdirSync(dir).filter((f) => f.endsWith('.tmp'));
+    const write = out.writeAtomic(join(dir, 'r.html'), 'x'.repeat(256 * 1024 * 1024)).catch(() => undefined);
+    while (temps().length === 0) await new Promise((r) => setImmediate(r));
+    removePendingTemps();
+    expect(temps()).toEqual([]);
+    await write;
+    expect(temps()).toEqual([]);
   });
 
   it('probes writability: writable, missing and unwritable folders (AC-19)', async () => {
