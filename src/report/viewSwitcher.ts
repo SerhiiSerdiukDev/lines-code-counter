@@ -6,8 +6,12 @@
 export const VIEW_SWITCHER = `(function () {
   'use strict';
   var data = JSON.parse(document.getElementById('lcc-data').textContent);
-  var PALETTE = ['#0969da', '#cf222e', '#1a7f37', '#bf8700', '#8250df', '#1b7c83', '#bc4c00', '#d6336c', '#57606a', '#2da44e'];
+  // Paul Tol's colour-blind-safe "muted" scheme plus black; line series also vary their dash, so
+  // no two series differ by colour alone (review F-22).
+  var PALETTE = ['#332288', '#88ccee', '#44aa99', '#117733', '#999933', '#ddcc77', '#cc6677', '#882255', '#aa4499', '#000000'];
+  var DASHES = [[], [6, 3], [2, 2], [10, 3, 2, 3]];
   var OTHERS = '#afb8c1';
+  var DIMENSION_NAMES = { fileType: 'file type', author: 'author' };
   var charts = {};
 
   function viewName(granularity, dimension) {
@@ -30,10 +34,17 @@ export const VIEW_SWITCHER = `(function () {
         borderColor: colour,
         backgroundColor: colour,
         borderWidth: type === 'line' ? 2 : 0,
+        borderDash: type === 'line' && !series.isOthers ? DASHES[i % DASHES.length] : [],
         pointRadius: view.periods.length > 36 ? 0 : 2,
         fill: false
       };
     });
+  }
+
+  function describeView(title, view) {
+    var range = view.periods.length === 0 ? '' : ', ' + view.periods[0] + ' to ' + view.periods[view.periods.length - 1];
+    return title + ': ' + view.granularity + ' by ' + DIMENSION_NAMES[view.dimension] + range +
+      (view.incompleteLastPeriod ? ' (the last year is incomplete)' : '');
   }
 
   function setup(name, type) {
@@ -41,6 +52,7 @@ export const VIEW_SWITCHER = `(function () {
     var canvas = document.getElementById('chart-' + name);
     var controls = document.querySelector('.controls[data-chart="' + name + '"]');
     var note = document.querySelector('[data-incomplete-for="' + name + '"]');
+    var title = canvas.getAttribute('aria-label');
     var scales = type === 'bar'
       ? { x: { stacked: true }, y: { stacked: true, beginAtZero: true } }
       : { y: { beginAtZero: true } };
@@ -63,6 +75,7 @@ export const VIEW_SWITCHER = `(function () {
       chart.data.datasets = datasetsOf(view, type);
       chart.update();
       canvas.setAttribute('data-view', key);
+      canvas.setAttribute('aria-label', describeView(title, view));
       note.hidden = !view.incompleteLastPeriod;
       controls.querySelectorAll('button').forEach(function (button) {
         var pressed = button.getAttribute('data-granularity') === state.granularity ||

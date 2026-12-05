@@ -734,7 +734,7 @@
         "test/helpers/fixtures.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t33-browser-suite-and-chart-accessibility.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T34",

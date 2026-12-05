@@ -255,3 +255,19 @@ export function buildLatin1NameRepo(): TempRepo {
   repo.git(['reset', '--quiet', '--mixed']);
   return repo;
 }
+
+/** Two people named "Sam" with different addresses, and a real person named "Others" (review F-17). */
+export function buildSameNameRepo(): TempRepo {
+  const repo = createTempRepo();
+  commit(repo, { name: 'Sam', email: 'sam.one@example.test' }, '2024-01-10T09:00:00Z', 'one', { 'a.ts': lines('a', 'b', 'c') });
+  commit(repo, { name: 'Sam', email: 'sam.two@example.test' }, '2024-02-10T09:00:00Z', 'two', { 'b.ts': lines('a', 'b') });
+  commit(repo, { name: 'Others', email: 'others@example.test' }, '2024-03-10T09:00:00Z', 'three', { 'c.ts': lines('a') });
+  return repo;
+}
+
+/** Only an image and build output: no counted line at any point (review F-18). */
+export function buildNothingCountedRepo(): TempRepo {
+  const repo = createTempRepo();
+  commit(repo, TEST_USER, '2024-01-10T09:00:00Z', 'assets', { 'logo.png': '\u0089PNG\r\n\u001a\n\u0000', 'dist/app.js': lines('built') });
+  return repo;
+}

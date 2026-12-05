@@ -9,10 +9,10 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { chromium, type Browser, type Page } from 'playwright-core';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { cliEntry } from '../helpers/buildCli.js';
-import { buildInjectionClone, buildManyAuthorsRepo, INJECTION } from '../helpers/fixtures.js';
+import { buildInjectionClone, buildManyAuthorsRepo, buildNothingCountedRepo, buildSameNameRepo, INJECTION } from '../helpers/fixtures.js';
 import type { TempRepo } from '../helpers/tempRepo.js';
 
 /** The few browser globals the page callbacks use; the project's TypeScript has no DOM lib. */
@@ -32,7 +32,7 @@ interface PageGlobals {
   lccCharts: Record<
     string,
     {
-      data: { labels: string[]; datasets: { label: string; data: number[] }[] };
+      data: { labels: string[]; datasets: { label: string; data: number[]; borderColor: string; borderDash?: number[] }[] };
       options: { scales: { x?: { stacked?: boolean }; y?: { stacked?: boolean } } };
     }
   >;
@@ -53,6 +53,10 @@ interface ChartState {
   stackedY: boolean;
   columnSums: number[];
   incompleteNoteShown: boolean;
+  /** The canvas's accessible name. */
+  ariaLabel: string | null;
+  /** Colour + dash per dataset. */
+  styles: string[];
 }
 
 let browser: Browser;
@@ -66,7 +70,7 @@ function generate(repoDir: string, name: string): string {
 }
 
 /** Opens a report from disk, recording every non-file request (then aborted) and every error. */
-async function open(file: string): Promise<{ page: Page; seen: Observed }> {
+async function open(file: string, waitForCharts = true): Promise<{ page: Page; seen: Observed }> {
   const context = await browser.newContext({ offline: true });
   const seen: Observed = { external: [], consoleErrors: [], pageErrors: [], dialogs: [] };
   await context.route('**/*', async (route) => {
@@ -90,7 +94,7 @@ async function open(file: string): Promise<{ page: Page; seen: Observed }> {
     void d.dismiss();
   });
   await page.goto(pathToFileURL(file).href);
-  await page.waitForFunction(() => 'lccCharts' in globalThis);
+  if (waitForCharts) await page.waitForFunction(() => 'lccCharts' in globalThis);
   return { page, seen };
 }
 
@@ -108,12 +112,23 @@ function chart(page: Page, name: 'line' | 'stacked'): Promise<ChartState> {
       stackedY: c.options.scales.y?.stacked === true,
       columnSums: sums,
       incompleteNoteShown: document.querySelector(`[data-incomplete-for="${n}"]`)?.hidden === false,
+      ariaLabel: document.getElementById(`chart-${n}`)?.getAttribute('aria-label') ?? null,
+      styles: c.data.datasets.map((d) => `${d.borderColor} ${JSON.stringify(d.borderDash ?? [])}`),
     };
   }, name);
 }
 
 const click = (page: Page, name: string, attr: string, value: string) =>
   page.click(`.controls[data-chart="${name}"] button[${attr}="${value}"]`);
+
+/** aria-pressed of the four buttons of one chart, as `granularity/dimension` → pressed. */
+async function pressed(page: Page, name: string): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {};
+  for (const [attr, value] of [['data-granularity', 'monthly'], ['data-granularity', 'yearly'], ['data-dimension', 'fileType'], ['data-dimension', 'author']] as const) {
+    out[value] = await page.getAttribute(`.controls[data-chart="${name}"] button[${attr}="${value}"]`, 'aria-pressed');
+  }
+  return out;
+}
 
 function months(from: string, to: string): string[] {
   const out: string[] = [];
@@ -154,6 +169,11 @@ describe('report in a browser: charts and switches (AC-01, AC-08, AC-09b, AC-11,
     await page.context().close();
     repo.cleanup();
   });
+  // Every test starts from the default view, so each one runs alone (review F-21).
+  beforeEach(async () => {
+    await page.reload();
+    await page.waitForFunction(() => 'lccCharts' in globalThis);
+  });
 
   it('opens offline with zero outgoing requests, both tables and both charts drawn (AC-01)', async () => {
     expect(seen.external).toEqual([]);
@@ -186,6 +206,7 @@ describe('report in a browser: charts and switches (AC-01, AC-08, AC-09b, AC-11,
   });
 
   it('switches the line chart to authors: ten series plus Others, last (AC-11)', async () => {
+    await click(page, 'line', 'data-granularity', 'yearly');
     await click(page, 'line', 'data-dimension', 'author');
     const line = await chart(page, 'line');
     expect(line.view).toBe('yearlyAuthor');
@@ -206,7 +227,45 @@ describe('report in a browser: charts and switches (AC-01, AC-08, AC-09b, AC-11,
     expect(stacked.labels.at(-1)).toBe('2024 (incomplete)');
     expect(stacked.datasets).toHaveLength(11);
     expect(stacked.columnSums).toEqual(totals.yearly);
-    expect((await chart(page, 'line')).view).toBe('monthlyAuthor');
+    expect(stacked.incompleteNoteShown).toBe(true);
+    expect((await chart(page, 'line')).view).toBe('monthlyFileType');
+  });
+
+  it('switches back from authors to file types, pressing exactly the chosen buttons (AC-08, AC-12)', async () => {
+    await click(page, 'line', 'data-dimension', 'author');
+    expect(await pressed(page, 'line')).toEqual({ monthly: 'true', yearly: 'false', fileType: 'false', author: 'true' });
+    await click(page, 'line', 'data-dimension', 'fileType');
+    const line = await chart(page, 'line');
+    expect(line.view).toBe('monthlyFileType');
+    expect(line.datasets.sort()).toEqual(['.md', '.py', '.ts']);
+    expect(await pressed(page, 'line')).toEqual({ monthly: 'true', yearly: 'false', fileType: 'true', author: 'false' });
+    expect(await pressed(page, 'stacked')).toEqual({ monthly: 'true', yearly: 'false', fileType: 'true', author: 'false' });
+  });
+
+  it('switches from the keyboard: Enter and Space on a focused button (AC-08)', async () => {
+    await page.focus('.controls[data-chart="stacked"] button[data-granularity="yearly"]');
+    await page.keyboard.press('Enter');
+    expect((await chart(page, 'stacked')).view).toBe('yearlyFileType');
+    await page.focus('.controls[data-chart="stacked"] button[data-dimension="author"]');
+    await page.keyboard.press('Space');
+    expect((await chart(page, 'stacked')).view).toBe('yearlyAuthor');
+  });
+
+  it('names the current view and range in the chart\'s accessible label (review F-22)', async () => {
+    expect((await chart(page, 'line')).ariaLabel).toBe('Surviving lines over time: monthly by file type, 2022-03 to 2024-05');
+    await click(page, 'line', 'data-granularity', 'yearly');
+    await click(page, 'line', 'data-dimension', 'author');
+    expect((await chart(page, 'line')).ariaLabel).toBe(
+      'Surviving lines over time: yearly by author, 2022 to 2024 (the last year is incomplete)',
+    );
+    expect((await chart(page, 'stacked')).ariaLabel).toBe('Composition over time: monthly by file type, 2022-03 to 2024-05');
+  });
+
+  it('tells every line series apart by colour and dash, not colour alone (review F-22)', async () => {
+    await click(page, 'line', 'data-dimension', 'author');
+    const { styles } = await chart(page, 'line');
+    expect(new Set(styles).size).toBe(styles.length);
+    expect(new Set(styles.map((st) => st.split(' ')[1])).size).toBeGreaterThan(1);
   });
 
   it('logs no error and opens no dialog', async () => {
@@ -250,5 +309,52 @@ describe('report in a browser: injected content is inert (AC-16b)', () => {
     expect(seen.consoleErrors).toEqual([]);
     expect(seen.external).toEqual([]);
     expect(await page.evaluate(() => (globalThis as unknown as PageGlobals).__csp)).toEqual([]);
+  });
+});
+
+describe('report in a browser: same-name authors (review F-17)', () => {
+  let repo: TempRepo;
+  let page: Page;
+
+  beforeAll(async () => {
+    repo = buildSameNameRepo();
+    ({ page } = await open(generate(repo.dir, 'same-name.html')));
+  });
+  afterAll(async () => {
+    await page.context().close();
+    repo.cleanup();
+  });
+
+  it('shows distinct legend labels for two people called Sam and for a person called Others', async () => {
+    await click(page, 'line', 'data-dimension', 'author');
+    expect((await chart(page, 'line')).datasets).toEqual([
+      'Sam <sam.one@example.test>',
+      'Sam <sam.two@example.test>',
+      'Others <others@example.test>',
+    ]);
+  });
+});
+
+describe('report in a browser: nothing counted (review F-18)', () => {
+  let repo: TempRepo;
+  let page: Page;
+  let seen: Observed;
+
+  beforeAll(async () => {
+    repo = buildNothingCountedRepo();
+    ({ page, seen } = await open(generate(repo.dir, 'empty.html'), false));
+  });
+  afterAll(async () => {
+    await page.context().close();
+    repo.cleanup();
+  });
+
+  it('shows the explanation instead of charts, with no error', async () => {
+    expect(await page.locator('#no-data').innerText()).toContain('No counted lines anywhere in the analysed history');
+    expect(await page.locator('canvas').count()).toBe(0);
+    expect(await page.locator('#settings').isVisible()).toBe(true);
+    expect(seen.pageErrors).toEqual([]);
+    expect(seen.consoleErrors).toEqual([]);
+    expect(seen.external).toEqual([]);
   });
 });
