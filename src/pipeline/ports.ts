@@ -18,6 +18,8 @@ export interface TreeEntryWithBlob {
   readonly path: RelPath;
   readonly mode: string;
   readonly blobSha: string;
+  /** The name is not valid UTF-8: never counted, reported as skipped (review F-12). */
+  readonly invalidName?: true;
 }
 
 export interface GitPort {

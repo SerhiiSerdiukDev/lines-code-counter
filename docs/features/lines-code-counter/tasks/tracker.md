@@ -31,7 +31,7 @@
 | [T21](./t21-tests-safety-and-read-only.md) | Prove the run is safe: repository unchanged on every path, existing report kept on failure, offline and injection-proof output | tests | Serhii Serdiuk | M | T19 | done | COMMIT |
 | [T22](./t22-tests-report-in-the-browser.md) | Open the generated report in a headless browser and prove the switches, the marks and that nothing injected runs | tests | Serhii Serdiuk | M | T19 | done | COMMIT |
 | [T23](./t23-fix-binary-judgement-per-path.md) | Judge binary files at each sample point on their own content, and prove the noise exclusions end to end | infra | Serhii Serdiuk | M | — | done | COMMIT |
-| [T24](./t24-skip-non-utf8-paths.md) | Exclude and count paths whose names are not valid UTF-8, and show the count in the report | infra | Serhii Serdiuk | M | T23 | todo | — |
+| [T24](./t24-skip-non-utf8-paths.md) | Exclude and count paths whose names are not valid UTF-8, and show the count in the report | infra | Serhii Serdiuk | M | T23 | done | COMMIT |
 | [T25](./t25-author-series-selection-and-labels.md) | Fill the chart series with current authors first and departed authors by peak, and keep series labels distinct | domain | Serhii Serdiuk | S | — | todo | — |
 | [T26](./t26-alias-override-only-on-disagreement.md) | Record an alias override only when the alias list and the mailmap name different people | domain | Serhii Serdiuk | S | — | todo | — |
 | [T27](./t27-git-spawn-errors-and-subcommand.md) | Map a git that cannot be started to GIT_MISSING and name the right subcommand in GIT_FAILED | infra | Serhii Serdiuk | S | — | todo | — |

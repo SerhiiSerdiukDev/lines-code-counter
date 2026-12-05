@@ -37,6 +37,7 @@ function syntheticModel(): ReportModel {
     data: { schemaVersion: 1, views: buildViews(points, authors) },
     patterns: [{ pattern: 'dist/', source: 'default' }],
     binaryExcluded: 0,
+    invalidNamesSkipped: 0,
     overrides: [],
   };
 }

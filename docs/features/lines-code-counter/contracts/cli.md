@@ -276,6 +276,7 @@ text is escaped (AC-16b).
 | Composition framing next to the author table and each author chart (last changer, composition, not productivity) | AC-16 |
 | Line chart and stacked-column chart, each with granularity and dimension switches, defaulting to monthly by file type | AC-08, AC-12 |
 | Ignore patterns in effect, each with its source (default, configuration file, command line), and the number of files excluded as binary | AC-05, AC-06 |
+| When any file at the checked-out commit has a name that is not valid UTF-8: «N files skipped: their names are not valid UTF-8» (singular: «1 file skipped: its name is not valid UTF-8»), beside the binary count. Such files are never counted. | AC-05 (review F-12) |
 | Alias overrides: address, the mailmap's person, the alias list's person (only when there are any) | AC-15b |
 
 ## 10. Examples

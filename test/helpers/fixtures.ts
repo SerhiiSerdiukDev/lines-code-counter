@@ -234,3 +234,21 @@ export function buildNoiseRepo(): TempRepo {
   commit(repo, OTHER_USER, '2024-02-10T09:00:00Z', 'more noise', { 'dist/app.js': lines('built', 'again') });
   return repo;
 }
+
+/**
+ * A repository whose HEAD holds `a.ts` (2 lines) and a file whose name is Latin-1 `caf\xe9.txt`,
+ * not valid UTF-8 (review F-12). The name is written with `git mktree`, since many file systems
+ * refuse such names on disk. Earlier, a valid `cafe.txt` exists so the history has two points.
+ */
+export function buildLatin1NameRepo(): TempRepo {
+  const repo = createTempRepo();
+  commit(repo, TEST_USER, '2024-01-10T09:00:00Z', 'one', { 'a.ts': lines('a', 'b'), 'cafe.txt': lines('ok') });
+  const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: repo.dir, input: lines('x', 'y', 'z') }).toString().trim();
+  const listing = execFileSync('git', ['ls-tree', '-z', 'HEAD'], { cwd: repo.dir });
+  const entry = Buffer.concat([Buffer.from(`100644 blob ${blob}\t`), Buffer.from([0x63, 0x61, 0x66, 0xe9]), Buffer.from('.txt\0')]);
+  const tree = execFileSync('git', ['mktree', '-z'], { cwd: repo.dir, input: Buffer.concat([listing, entry]) }).toString().trim();
+  const sha = gitAs(repo, TEST_USER, '2024-02-10T09:00:00Z', ['commit-tree', tree, '-p', 'HEAD', '-m', 'latin-1 name']);
+  repo.git(['update-ref', 'refs/heads/main', sha]);
+  repo.git(['reset', '--quiet', '--mixed']);
+  return repo;
+}

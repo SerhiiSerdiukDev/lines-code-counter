@@ -556,7 +556,7 @@
         "docs/features/lines-code-counter/contracts/cli.md"
       ],
       "file": "docs/features/lines-code-counter/tasks/t24-skip-non-utf8-paths.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T25",

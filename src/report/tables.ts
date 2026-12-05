@@ -68,6 +68,15 @@ export function renderSettings(model: ReportModel): string {
     '<section id="settings">',
     '<h2>Ignore patterns in effect</h2>',
     `<p>${escapeHtml(`${formatCount(model.binaryExcluded)} ${files} excluded as binary at the checked-out commit, in addition to the patterns below.`)}</p>`,
+    ...(model.invalidNamesSkipped === 0
+      ? []
+      : [
+          `<p>${escapeHtml(
+          model.invalidNamesSkipped === 1
+            ? '1 file skipped: its name is not valid UTF-8.'
+            : `${formatCount(model.invalidNamesSkipped)} files skipped: their names are not valid UTF-8.`,
+          )}</p>`,
+        ]),
     table({
       columns: [{ label: 'Pattern' }, { label: 'Source' }],
       rows: model.patterns.map((p) => [p.pattern, SOURCE_LABEL[p.source]]),

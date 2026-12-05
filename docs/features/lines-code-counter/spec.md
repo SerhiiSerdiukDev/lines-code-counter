@@ -153,7 +153,7 @@ Traceability and decisions taken in this session:
 
 **Given** a clone containing lock files, generated code, build output, vendored code, binary files and images alongside source files
 **When** the team lead runs the tool without any ignore options
-**Then** none of those noise files contribute lines to any table or chart, files the version-control tool treats as binary are excluded even when no pattern matches them, and the report lists the ignore patterns that were in effect and how many files were excluded as binary
+**Then** none of those noise files contribute lines to any table or chart, files the version-control tool treats as binary are excluded even when no pattern matches them, and the report lists the ignore patterns that were in effect and how many files were excluded as binary. A file whose name is not valid UTF-8 is skipped: it contributes no lines anywhere, and the report says how many files were skipped this way (review 2026-12-05, F-12)
 
 ### AC-06 (US-03) — happy path
 

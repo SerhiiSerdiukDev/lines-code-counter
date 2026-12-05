@@ -29,5 +29,7 @@ export interface ReportModel {
   readonly patterns: readonly PatternInEffect[];
   /** Files excluded because git judges them binary (at the checked-out commit). */
   readonly binaryExcluded: number;
+  /** Files skipped because their names are not valid UTF-8 (at the checked-out commit). */
+  readonly invalidNamesSkipped: number;
   readonly overrides: readonly AliasOverride[];
 }

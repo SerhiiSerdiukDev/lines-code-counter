@@ -23,7 +23,8 @@ export async function touchedPaths(root: string, fromSha: CommitSha, toSha: Comm
       `${fromSha}..${toSha}`,
       '--',
     ],
-    { cwd: root, separator: '\0' },
+    // A name that is not valid UTF-8 is never counted (review F-12), so it is never needed here.
+    { cwd: root, separator: '\0', onInvalidUtf8: () => undefined },
     (record) => {
       const path = record.replace(/^\n+/, '');
       if (path !== '') touched.add(path);

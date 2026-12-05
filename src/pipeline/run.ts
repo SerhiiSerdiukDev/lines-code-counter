@@ -110,11 +110,14 @@ export async function runAnalysis(pre: PreflightResult, git: GitPort, settings: 
       const lfsBlobs = new Map<string, boolean>();
       let composition: Composition | undefined;
       let binaryExcluded = 0;
+      let invalidNamesSkipped = 0;
 
       for (const [index, { month, sha }] of points.entries()) {
         const step = { done: index, total: points.length, unit: 'sample points' };
         if (sha !== prevSha || composition === undefined) {
-          const tree = (await atPoint(month, sha, undefined, () => git.listTree(repo.root, sha))).filter(isRegular);
+          const listed = (await atPoint(month, sha, undefined, () => git.listTree(repo.root, sha))).filter(isRegular);
+          const tree = listed.filter((e) => e.invalidName !== true);
+          invalidNamesSkipped = listed.length - tree.length;
           const blobs = new Map(tree.map((e) => [e.path, e.blobSha]));
 
           // Binary judgement on each path's own content at this point: every path when the
@@ -175,7 +178,7 @@ export async function runAnalysis(pre: PreflightResult, git: GitPort, settings: 
         prevSha = sha;
       }
       progress.report({ phase: 'sampling', counts: [{ done: points.length, total: points.length, unit: 'sample points' }] });
-      return { months, binaryExcluded };
+      return { months, binaryExcluded, invalidNamesSkipped };
     });
 
     const head = sampled.months.at(-1)?.composition;
@@ -187,6 +190,7 @@ export async function runAnalysis(pre: PreflightResult, git: GitPort, settings: 
       data: { schemaVersion: 1, views: buildViews(sampled.months, resolved.authors) },
       patterns: pre.patterns,
       binaryExcluded: sampled.binaryExcluded,
+      invalidNamesSkipped: sampled.invalidNamesSkipped,
       overrides: resolved.overrides,
     };
     return { model, timings };

@@ -23,6 +23,12 @@ export interface GitOptions {
   readonly separator?: '\n' | '\0';
   /** Text written to git's stdin (e.g. object names for `cat-file --batch`). */
   readonly input?: string;
+  /**
+   * Decode each record strictly as UTF-8 and hand a record that is not valid UTF-8 here instead
+   * of to `onLine` (for path listings: a lossy name would never resolve in git again). Without it
+   * records are decoded leniently (file contents in blame output may be in any encoding).
+   */
+  readonly onInvalidUtf8?: (raw: Buffer) => void;
 }
 
 /** Global options every analysis command gets (all supported since MIN_GIT_VERSION). */
@@ -88,27 +94,43 @@ export function streamGit(args: readonly string[], opts: GitOptions, onLine: (li
     child.stderr.on('data', (chunk: string) => {
       if (stderr.length < 64 * 1024) stderr += chunk;
     });
-    const separator = opts.separator ?? '\n';
-    let pending = '';
-    const emit = (record: string): void => {
+    const separator = (opts.separator ?? '\n').charCodeAt(0);
+    const strict = opts.onInvalidUtf8 === undefined ? undefined : new TextDecoder('utf-8', { fatal: true });
+    let pending: Buffer = Buffer.alloc(0);
+    const emit = (raw: Buffer): void => {
       if (settled) return;
       try {
+        if (strict === undefined) {
+          onLine(raw.toString('utf8'));
+          return;
+        }
+        let record: string;
+        try {
+          record = strict.decode(raw);
+        } catch {
+          opts.onInvalidUtf8?.(raw);
+          return;
+        }
         onLine(record);
       } catch (err) {
         fail(err instanceof Error ? err : new Error(String(err)));
       }
     };
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
-      const parts = (pending + chunk).split(separator);
-      pending = parts.pop() ?? '';
-      for (const part of parts) emit(part);
+    child.stdout.on('data', (chunk: Buffer) => {
+      let buf = pending.length === 0 ? chunk : Buffer.concat([pending, chunk]);
+      let at = buf.indexOf(separator);
+      while (at >= 0) {
+        emit(buf.subarray(0, at));
+        buf = buf.subarray(at + 1);
+        at = buf.indexOf(separator);
+      }
+      pending = Buffer.from(buf);
     });
     const exited = new Promise<number | null>((r) => child.on('close', (code) => r(code)));
     const drained = new Promise<void>((r) =>
       child.stdout.on('end', () => {
-        if (pending !== '') emit(pending);
-        pending = '';
+        if (pending.length > 0) emit(pending);
+        pending = Buffer.alloc(0);
         r();
       }),
     );

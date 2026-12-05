@@ -38,6 +38,7 @@ function model(over: Partial<ReportModel> = {}): ReportModel {
       { pattern: '<e2e>/', source: 'cli' },
     ],
     binaryExcluded: 3,
+    invalidNamesSkipped: 0,
     overrides: [],
     ...over,
   };
@@ -116,6 +117,12 @@ describe('report/tables — run settings (AC-05, AC-06, AC-15b)', () => {
       ['&lt;e2e&gt;/', 'command line'],
     ]);
     expect(html).toMatch(/3 files excluded as binary/);
+    expect(html).not.toContain('not valid UTF-8');
+  });
+
+  it('says how many files were skipped for a name that is not valid UTF-8 (review F-12)', () => {
+    expect(renderSettings(model({ invalidNamesSkipped: 1 }))).toContain('<p>1 file skipped: its name is not valid UTF-8.</p>');
+    expect(renderSettings(model({ invalidNamesSkipped: 1200 }))).toContain('<p>1,200 files skipped: their names are not valid UTF-8.</p>');
   });
 
   it('renders no overrides section when there are none', () => {
