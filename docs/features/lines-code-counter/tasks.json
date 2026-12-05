@@ -378,7 +378,7 @@
         "test/unit/report/charts.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t17-report-charts-and-view-switcher.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T18",
