@@ -158,7 +158,7 @@ C4Container
 
     Container_Boundary(sys, "lines-code-counter") {
         Container(cli, "lcc CLI", "TypeScript, Node 24", "Modules cli, config, pipeline, git, analysis, report: preflight, sample-point walk, incremental blame, aggregation, rendering")
-        Container(report, "Report", "Static HTML, inlined Chart.js, view switcher", "Composition tables, line and stacked-column charts, notices; opens offline")
+        Container(report, "Report", "Static HTML, inlined Chart.js, view switcher", "Composition tables, line and stacked-column charts, notices, opens offline")
     }
 
     ContainerDb_Ext(config, "Configuration file", "JSON", "Team lead's ignore patterns and alias list, read only when passed")
