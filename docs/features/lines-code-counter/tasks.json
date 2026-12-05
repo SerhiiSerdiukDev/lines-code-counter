@@ -308,7 +308,7 @@
         "test/unit/pipeline/progress.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t14-pipeline-incremental-walk.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T15",

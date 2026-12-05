@@ -52,3 +52,17 @@ export class AppError extends Error {
 export function exitCodeFor(code: ErrorCode): number {
   return EXIT_CODES[code];
 }
+
+/**
+ * A git command failed during the analysis (GIT_FAILED). The git adapter raises it with the
+ * subcommand and git's first stderr line; the pipeline re-raises it with the sample point.
+ */
+export class GitFailedError extends AppError {
+  constructor(
+    readonly subcommand: string,
+    readonly detail: string,
+    message = `git ${subcommand} failed: ${detail}`,
+  ) {
+    super('GIT_FAILED', message);
+  }
+}

@@ -6,7 +6,9 @@
 import { spawn } from 'node:child_process';
 import { devNull } from 'node:os';
 
-import { AppError } from '../shared/errors.js';
+import { AppError, GitFailedError } from '../shared/errors.js';
+
+export { GitFailedError };
 
 export interface GitOptions {
   /** Working directory of the git child. */
@@ -25,16 +27,6 @@ export interface GitOptions {
 
 /** Global options every analysis command gets (all supported since MIN_GIT_VERSION). */
 const ISOLATION_ARGS = ['--no-optional-locks', '--no-lazy-fetch', '-c', 'core.fsmonitor=false'];
-
-/** A git command failed during the analysis. The pipeline adds the sample-point context. */
-export class GitFailedError extends AppError {
-  constructor(
-    readonly subcommand: string,
-    readonly detail: string,
-  ) {
-    super('GIT_FAILED', `git ${subcommand} failed: ${detail}`);
-  }
-}
 
 function gitMissing(): AppError {
   return new AppError('GIT_MISSING', 'git was not found on PATH; install git and make sure the git command is reachable');
