@@ -111,6 +111,16 @@ describe('analysis/identity — resolveAuthors', () => {
     expect(res.overrides).toEqual([]);
   });
 
+  it('records no override when the mailmap target is another address of the same alias entry (review F-03)', () => {
+    // mailmap jane@old → jane@corp; alias entry [jane@new, jane@corp, jane@old]: both name Jane.
+    const jane = { key: 'jane@new.example.test', name: 'Jane', email: 'jane@new.example.test' };
+    const aliases = new Map(['jane@new.example.test', 'jane@corp.example.test', 'jane@old.example.test'].map((e) => [e, jane]));
+    const r = row({ rawEmail: 'jane@old.example.test', rawName: 'J', mappedEmail: 'jane@corp.example.test', mappedName: 'Jane C' });
+    const res = resolveAuthors([r], aliases);
+    expect(res.authorOf.get(r.sha)).toBe('jane@new.example.test');
+    expect(res.overrides).toEqual([]);
+  });
+
   it('orders overrides by address', () => {
     const person: AliasPersonInput = { key: 'p@example.test', name: 'P', email: 'p@example.test' };
     const aliases = new Map([

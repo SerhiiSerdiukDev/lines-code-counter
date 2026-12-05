@@ -77,7 +77,10 @@ export function resolveAuthors(
     if (aliasPerson !== undefined) {
       key = aliasPerson.key;
       candidate = { person: { name: aliasPerson.name, email: aliasPerson.email }, rank: 2, date: r.committerDateUtc, sha: r.sha };
-      if (aliases.has(raw) && mapped !== raw && mapped !== aliasPerson.key && !overrides.has(raw)) {
+      // An override only when the mailmap's target is a different person: neither this alias
+      // entry's key nor any other address of the same entry (review F-03).
+      const samePerson = mapped === aliasPerson.key || aliases.get(mapped)?.key === aliasPerson.key;
+      if (aliases.has(raw) && mapped !== raw && !samePerson && !overrides.has(raw)) {
         overrides.set(raw, {
           email: raw,
           mailmap: { name: r.mappedName, email: r.mappedEmail },

@@ -33,7 +33,7 @@
 | [T23](./t23-fix-binary-judgement-per-path.md) | Judge binary files at each sample point on their own content, and prove the noise exclusions end to end | infra | Serhii Serdiuk | M | — | done | COMMIT |
 | [T24](./t24-skip-non-utf8-paths.md) | Exclude and count paths whose names are not valid UTF-8, and show the count in the report | infra | Serhii Serdiuk | M | T23 | done | COMMIT |
 | [T25](./t25-author-series-selection-and-labels.md) | Fill the chart series with current authors first and departed authors by peak, and keep series labels distinct | domain | Serhii Serdiuk | S | — | done | COMMIT |
-| [T26](./t26-alias-override-only-on-disagreement.md) | Record an alias override only when the alias list and the mailmap name different people | domain | Serhii Serdiuk | S | — | todo | — |
+| [T26](./t26-alias-override-only-on-disagreement.md) | Record an alias override only when the alias list and the mailmap name different people | domain | Serhii Serdiuk | S | — | done | COMMIT |
 | [T27](./t27-git-spawn-errors-and-subcommand.md) | Map a git that cannot be started to GIT_MISSING and name the right subcommand in GIT_FAILED | infra | Serhii Serdiuk | S | — | todo | — |
 | [T28](./t28-pin-attributes-and-ignore-revs.md) | Shut out personal and system git attributes, and read blame's ignore-revs list from committed history only | infra | Serhii Serdiuk | M | T27 | todo | — |
 | [T29](./t29-repository-probe-error-classes.md) | Tell an unreadable repository and dubious ownership apart from "not a git repository" | infra | Serhii Serdiuk | S | T28 | todo | — |
