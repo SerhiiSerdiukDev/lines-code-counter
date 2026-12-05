@@ -460,7 +460,7 @@
         "test/helpers/fixtures.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t20-tests-figure-fidelity.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T21",
