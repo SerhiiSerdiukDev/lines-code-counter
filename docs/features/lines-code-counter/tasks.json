@@ -260,7 +260,7 @@
         "test/integration/git/snapshot.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t12-git-snapshot-and-blame.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T13",

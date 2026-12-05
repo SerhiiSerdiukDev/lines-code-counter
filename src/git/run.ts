@@ -19,6 +19,8 @@ export interface GitOptions {
   readonly plain?: boolean;
   /** Record separator of stdout: newline (default) or NUL for `-z` output. */
   readonly separator?: '\n' | '\0';
+  /** Text written to git's stdin (e.g. object names for `cat-file --batch`). */
+  readonly input?: string;
 }
 
 /** Global options every analysis command gets (all supported since MIN_GIT_VERSION). */
@@ -72,7 +74,13 @@ function subcommandOf(args: readonly string[]): string {
 export function streamGit(args: readonly string[], opts: GitOptions, onLine: (line: string) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const fullArgs = opts.plain === true ? [...args] : [...ISOLATION_ARGS, ...args];
-    const child = spawn('git', fullArgs, { cwd: opts.cwd, env: isolatedEnv(opts.env), stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn('git', fullArgs, {
+      cwd: opts.cwd,
+      env: isolatedEnv(opts.env),
+      stdio: 'pipe',
+    });
+    child.stdin.on('error', () => undefined); // a failing child reports through its exit code
+    child.stdin.end(opts.input);
     let stderr = '';
     let settled = false;
     const fail = (err: Error): void => {
@@ -129,4 +137,31 @@ export async function runGit(args: readonly string[], opts: GitOptions): Promise
   const lines: string[] = [];
   await streamGit(args, opts, (line) => lines.push(line));
   return lines.length === 0 ? '' : `${lines.join('\n')}\n`;
+}
+
+/** Runs git and returns stdout as raw bytes (for blob contents). */
+export function runGitBuffer(args: readonly string[], opts: GitOptions): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('git', [...ISOLATION_ARGS, ...args], {
+      cwd: opts.cwd,
+      env: isolatedEnv(opts.env),
+      stdio: 'pipe',
+    });
+    const chunks: Buffer[] = [];
+    let stderr = '';
+    child.on('error', (err: NodeJS.ErrnoException) => {
+      reject(err.code === 'ENOENT' ? gitMissing() : err);
+    });
+    child.stdin.on('error', () => undefined);
+    child.stdin.end(opts.input);
+    child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk: string) => {
+      if (stderr.length < 64 * 1024) stderr += chunk;
+    });
+    child.on('close', (code) => {
+      if (code === 0 || (code !== null && opts.okExitCodes?.includes(code) === true)) resolve(Buffer.concat(chunks));
+      else reject(new GitFailedError(subcommandOf(args), firstLine(stderr)));
+    });
+  });
 }
