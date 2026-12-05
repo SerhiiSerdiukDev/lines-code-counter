@@ -59,7 +59,7 @@
         "test/unit/config/ignorePatterns.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t03-ignore-patterns.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T4",
