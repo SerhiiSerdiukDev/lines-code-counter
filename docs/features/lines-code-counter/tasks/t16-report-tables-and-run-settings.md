@@ -9,8 +9,8 @@ files_hint: ["src/report/tables.ts", "src/report/format.ts", "test/unit/report/t
 owner: "Serhii Serdiuk"
 estimate: "S"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 <!-- Self-contained task. Every inlined chunk ends with a provenance signature
 `<file> §<section>, <identifier>, verbatim|abridged`. An inline is a snapshot taken at breakdown

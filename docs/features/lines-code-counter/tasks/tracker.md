@@ -23,7 +23,7 @@
 | [T13](./t13-pipeline-ports-and-preflight.md) | Declare the pipeline ports and run the fail-closed preflight in the fixed order | app | Serhii Serdiuk | M | T2, T3, T4 | done | COMMIT |
 | [T14](./t14-pipeline-incremental-walk.md) | Walk the sample points with incremental re-blame, emit progress and assemble the ReportModel | app | Serhii Serdiuk | L | T5, T6, T9, T13 | done | COMMIT |
 | [T15](./t15-report-shell-escaping-and-notices.md) | Render the report shell: escaping, the embedded JSON block, the content security policy, the header and the notices | ui | Serhii Serdiuk | M | T9 | done | COMMIT |
-| [T16](./t16-report-tables-and-run-settings.md) | Render the composition tables, the ignore patterns in effect, the binary count and the alias overrides | ui | Serhii Serdiuk | S | T15 | todo | — |
+| [T16](./t16-report-tables-and-run-settings.md) | Render the composition tables, the ignore patterns in effect, the binary count and the alias overrides | ui | Serhii Serdiuk | S | T15 | done | COMMIT |
 | [T17](./t17-report-charts-and-view-switcher.md) | Inline Chart.js and render the line and stacked-column charts with their view switches | ui | Serhii Serdiuk | M | T15 | todo | — |
 | [T18](./t18-report-render-and-atomic-write.md) | Assemble the report document and write it atomically with the output adapter | infra | Serhii Serdiuk | M | T16, T17 | todo | — |
 | [T19](./t19-wire-the-composition-root.md) | Wire main.ts: adapters, preflight, run, progress printing, result lines and docs for src/pipeline | wiring | Serhii Serdiuk | M | T4, T10, T11, T12, T14, T18 | todo | — |

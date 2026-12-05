@@ -356,7 +356,7 @@
         "test/unit/report/tables.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t16-report-tables-and-run-settings.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T17",
