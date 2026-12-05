@@ -9,8 +9,8 @@ files_hint: ["src/cli/args.ts", "src/cli/configBytes.ts", "src/cli/help.ts", "sr
 owner: "Serhii Serdiuk"
 estimate: "M"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 <!-- Self-contained task. Every inlined chunk ends with a provenance signature
 `<file> §<section>, <identifier>, verbatim|abridged`. An inline is a snapshot taken at breakdown
