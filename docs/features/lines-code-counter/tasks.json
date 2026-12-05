@@ -144,7 +144,7 @@
         "test/unit/analysis/samplePoints.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t07-analysis-sample-points.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T8",
