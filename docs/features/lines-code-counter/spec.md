@@ -29,6 +29,15 @@ Traceability and decisions taken in this session:
 - Input = a local clone only. The tool never clones or fetches, so it needs no network and no credentials of its own (owner decision 2026-12-05, consistent with idea brief §5 «operator's own local git access»).
 - Analysed history = the commit the clone currently has checked out, followed back along its first parent; a month belongs to a commit by its commit date in UTC (roadmap «Decisions so far»; easy-depth assumption, owner-accepted in the assumptions ledger 2026-12-05).
 - Bulk-change commits are not filtered by the tool in this version. A repository's own setting for ignoring revisions in blame still applies because the version-control tool honours it (roadmap «Out of scope»).
+- Attribution mode = the version-control tool's plain last-changer attribution: a line changed only in whitespace, or moved or copied from elsewhere, counts for whoever made that change. Only the analysed repository's own settings take part; the team lead's personal or machine-wide version-control settings never change the figures, so the same clone gives the same report on any machine (owner decision 2026-12-05, clarify).
+- Ignore patterns use the same syntax as the version-control tool's ignore files, matched against each file's path relative to the repository root, case-sensitively; re-including a file with a leading «!» is not supported, so the default noise exclusions cannot be silently undone (owner decision 2026-12-05, clarify).
+- The team lead's own ignore patterns and alias list live in one configuration file whose path the team lead passes on the command line; extra ignore patterns can also be given directly on the command line. The tool never looks for a configuration file on its own, not in the analysed repository and not in the team lead's home folder (owner decision 2026-12-05, clarify; file format is a design decision).
+- Clarify assumptions (easy depth, owner-accepted in the assumptions ledger 2026-12-05):
+  - Sample point rule: walking back from the checked-out commit along its first parent, a month's sample point is the first commit met whose commit date is on or before that month's end, so out-of-order commit dates cannot reorder the timeline. The checked-out commit is the latest sample point, and the timeline ends in its month, not in the month of the run.
+  - Counted entries: regular tracked files only. Submodule entries, symbolic links and large-file-storage pointer files are not counted. Blank lines in counted files are surviving lines like any other.
+  - Noise detection = the default ignore patterns plus any file the version-control tool itself treats as binary; the repository's attribute files and «generated» header comments are not read.
+  - Author identity = the lower-cased email address after the repository's mailmap and the team lead's alias list are applied; the same name used with different addresses stays separate unless an alias says otherwise. The shown name is the one the alias list or mailmap gives, otherwise the name on that address's most recent commit. Alias list entries name people by email address.
+  - File type = the part of the file name after its last dot, lower-cased (`x.d.ts` → `.ts`); a name whose only dot is its first character (`.eslintrc`) has «(no extension)».
 
 ## 2. Goals
 
@@ -102,13 +111,25 @@ Traceability and decisions taken in this session:
 
 **Given** a team lead has a complete local clone of a repository with history
 **When** the team lead runs the tool against that clone
-**Then** the tool writes one report file, tells the team lead where it was written, and the report opens in a browser with no network connection and shows the composition tables and both over-time charts
+**Then** the tool writes one report file (in the folder the tool was run from, unless the team lead chose another location), tells the team lead where it was written, and the report opens in a browser with no network connection and shows the composition tables and both over-time charts
 
 ### AC-02 (US-01) — happy path
 
 **Given** a report file already exists at the output location the team lead chose
 **When** the team lead runs the tool again with the same output location
 **Then** the tool replaces that file with the new report and says it did so
+
+### AC-02b (US-01) — error
+
+**Given** a report file already exists at the chosen output location
+**When** a run of the tool fails for any reason
+**Then** the existing file at that location is left exactly as it was
+
+### AC-02c (US-01) — domain invariant
+
+**Given** a team lead who chooses an output location inside the analysed repository, or runs the tool from inside it without choosing one
+**When** the team lead runs the tool
+**Then** the tool stops before analysing, explains that it never writes into the analysed repository and asks for an output location outside it, and writes no report
 
 ### AC-03 (US-02) — happy path
 
@@ -120,7 +141,7 @@ Traceability and decisions taken in this session:
 
 **Given** a clone with tracked files that have no extension, such as build scripts named without one
 **When** the team lead opens the file-type table
-**Then** those files are counted together under one «(no extension)» file type, and files whose extensions differ only in letter case are counted under one lower-cased file type
+**Then** those files, and files whose only dot is the first character of their name (such as `.eslintrc`), are counted together under one «(no extension)» file type; a name with several dots takes the part after its last dot (`x.d.ts` counts as `.ts`); and files whose extensions differ only in letter case are counted under one lower-cased file type
 
 ### AC-04 (US-02) — domain invariant
 
@@ -132,25 +153,25 @@ Traceability and decisions taken in this session:
 
 **Given** a clone containing lock files, generated code, build output, vendored code, binary files and images alongside source files
 **When** the team lead runs the tool without any ignore options
-**Then** none of those noise files contribute lines to any table or chart, and the report lists the ignore patterns that were in effect
+**Then** none of those noise files contribute lines to any table or chart, files the version-control tool treats as binary are excluded even when no pattern matches them, and the report lists the ignore patterns that were in effect and how many files were excluded as binary
 
 ### AC-06 (US-03) — happy path
 
-**Given** a team lead who adds their own ignore pattern, for example for snapshot files
+**Given** a team lead who adds their own ignore pattern, for example for snapshot files, on the command line or in their configuration file
 **When** the tool runs
 **Then** files matching that pattern are excluded from every table and chart in addition to the default noise files, and the report lists the team lead's pattern among those in effect
 
 ### AC-07 (US-03) — error
 
-**Given** a team lead who supplies an ignore pattern that cannot be understood as a path pattern
+**Given** a team lead who supplies an ignore pattern that is not valid in the version-control tool's ignore-file syntax, or that starts with «!» to re-include files
 **When** the team lead runs the tool
-**Then** the tool stops before analysing anything, names the pattern it could not understand and why, and writes no report
+**Then** the tool stops before analysing anything, names the pattern it could not accept and why, and writes no report
 
 ### AC-08 (US-04) — happy path
 
 **Given** a clone whose analysed history spans several calendar years
 **When** the team lead opens the line chart in the report
-**Then** the chart shows one point per month from the first month of the history to the latest one, the team lead can switch it to one point per year, and can switch its series between file types and authors without regenerating the report
+**Then** the chart shows one point per month from the month of the first commit to the month of the checked-out commit (not the month of the run), the team lead can switch it to one point per year, and can switch its series between file types and authors without regenerating the report
 
 ### AC-09 (US-04) — domain invariant
 
@@ -160,9 +181,9 @@ Traceability and decisions taken in this session:
 
 ### AC-09b (US-04) — domain invariant
 
-**Given** a history whose current calendar year is not yet over
+**Given** a history whose last calendar year ends before December, because the checked-out commit falls earlier in that year
 **When** the team lead switches the line chart to yearly granularity
-**Then** the current year's value equals the composition at its latest sample point, and the chart marks that year as incomplete
+**Then** that year's value equals the composition at its latest sample point (the checked-out commit), and the chart marks that year as incomplete
 
 ### AC-10 (US-04) — happy path
 
@@ -172,9 +193,9 @@ Traceability and decisions taken in this session:
 
 ### AC-11 (US-04) — happy path
 
-**Given** more authors (or file types) than a chart can show legibly
+**Given** more than ten authors (or file types) at the latest sample point
 **When** the team lead views a chart by author (or by file type)
-**Then** the chart shows the ten largest at the latest sample point as separate series and groups the rest into one «others» series, while the tables still list every author and file type individually
+**Then** the chart shows the ten largest at the latest sample point as separate series and groups the rest into one «others» series (with ten or fewer, every one is its own series and there is no «others»), while the tables still list every author and file type individually
 
 ### AC-12 (US-05) — happy path
 
@@ -190,7 +211,7 @@ Traceability and decisions taken in this session:
 
 ### AC-14 (US-06) — cross-context
 
-**Given** a team lead whose alias list in the tool's configuration says that two names or email addresses belong to one person, and the analysed repository has no mailmap entry for them
+**Given** a team lead whose alias list in their configuration file says that two email addresses belong to one person, and the analysed repository has no mailmap entry for them
 **When** the team lead runs the tool
 **Then** that person appears as one author in every table and chart, under the name the alias list gives, and the analysed repository is left unchanged
 
@@ -220,15 +241,21 @@ Traceability and decisions taken in this session:
 
 ### AC-17 (US-08) — error
 
-**Given** a team lead who points the tool at a folder that is not a repository clone, or at a clone with no commits
+**Given** a team lead who points the tool at a folder that is not a repository clone, at a clone with no commits, or at a repository with no checked-out files (a bare repository)
 **When** the team lead runs the tool
 **Then** the tool stops, says that the folder is not an analysable clone and why, and writes no report
 
+### AC-17b (US-01) — happy path
+
+**Given** a team lead who points the tool at a subfolder of a clone, or at a linked working copy of a clone
+**When** the team lead runs the tool
+**Then** the tool analyses the whole repository that folder belongs to, and the report states which repository root it analysed
+
 ### AC-18 (US-08) — domain invariant
 
-**Given** a clone whose history has been cut short (a shallow clone)
+**Given** a clone whose history has been cut short (a shallow clone), or whose file contents were only partly downloaded (a partial clone), so that analysing it would need the network
 **When** the team lead runs the tool
-**Then** the tool stops before analysing, explains that the over-time charts need complete history and how to complete the clone, and writes no report, rather than producing charts that silently start late
+**Then** the tool stops before analysing, explains that the analysis needs the complete history and file contents locally and how to complete the clone, and writes no report, rather than producing charts that silently start late
 
 ### AC-19 (US-08) — authorization
 
@@ -248,13 +275,19 @@ Traceability and decisions taken in this session:
 **When** the tool finishes, successfully or not
 **Then** the analysed repository's branches, checked-out files, uncommitted changes and configuration are exactly as before, and the report describes committed history only
 
+### AC-22 (US-08) — error
+
+**Given** a team lead who passes a configuration file that does not exist, cannot be read, or cannot be understood
+**When** the team lead runs the tool
+**Then** the tool stops before analysing anything, names the file and what is wrong with it, and writes no report
+
 ## 6. Non-functional requirements
 
 | Aspect | Target | Measurement |
 |---|---|---|
 | Offline report | 0 resources loaded from outside the report file when it is opened | automated check that the written report references no external address; manual open with network disabled before each release |
 | Read-only to the analysed repository | 0 changes to the analysed repository's refs, working folder and configuration per run | integration test compares the repository state before and after a run, on success and on each failure path |
-| Attribution accuracy | 100% match: per-file line counts at a commit equal the version-control tool's own last-changer attribution for that file and commit | integration test on a scripted fixture repository with known authors and dates |
+| Attribution accuracy | 100% match: per-file line counts at a commit equal the version-control tool's plain last-changer attribution for that file and commit (no whitespace-ignoring, no moved/copied-line detection, the analysed repository's own settings only) | integration test on a scripted fixture repository with known authors and dates, run once with and once without a hostile personal version-control configuration; both runs give identical figures |
 | Consistency of totals | file-type total = author total = overall total at the checked-out commit and at every sample point, 100% of reports | unit test on the aggregation, plus a check inside the report generation that fails the run on a mismatch |
 | Report size | ≤ 5 MB for 72 monthly sample points × 100 authors × 50 file types | generation test on synthetic aggregates of that size |
 | Progress feedback | a progress line updated at least every 10 s during a run longer than 10 s | manual run on a large repository; integration test with a slowed fixture |
