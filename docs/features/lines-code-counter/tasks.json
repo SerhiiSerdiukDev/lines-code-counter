@@ -482,7 +482,7 @@
         "test/helpers/repoState.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t21-tests-safety-and-read-only.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T22",
