@@ -506,7 +506,7 @@
         "vitest.config.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t22-tests-report-in-the-browser.md",
-      "status": "todo"
+      "status": "done"
     }
   ]
 }

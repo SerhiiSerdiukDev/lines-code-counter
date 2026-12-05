@@ -12,11 +12,12 @@ and conventions): [`docs/architecture-map.md`](docs/architecture-map.md). Roadma
 | Install | `npm ci` |
 | Build (`tsc` → `dist/`) | `npm run build` |
 | Test (vitest; builds the CLI first via globalSetup) | `npm test` |
+| Browser test of the report (headless Chromium via `playwright-core`; once: `npx playwright-core install --only-shell chromium`) | `npm run test:browser` |
 | Lint (eslint + typescript-eslint, typed) | `npm run lint` |
 | Typecheck / vet (`tsc --noEmit`) | `npm run typecheck` |
 | Run the CLI | `node dist/cli/main.js --version` (bin: `lcc`) |
 
-CI (`.github/workflows/ci.yml`) runs exactly: `npm ci` → lint → typecheck → test → build on Node 24.
+CI (`.github/workflows/ci.yml`) runs exactly: `npm ci` → lint → typecheck → test → browser install → test:browser → build on Node 24.
 
 ## Stack
 
@@ -58,7 +59,8 @@ declares the ports `git` and `report` satisfy structurally; only `cli` imports a
   Unit tests cover `analysis/` with plain data. Integration tests build a real temp repo with
   `test/helpers/tempRepo.ts` (fixed `GIT_AUTHOR_*` / `GIT_COMMITTER_*`, isolated from global git
   config) and run `git/` or the built CLI (`cliEntry` from `test/helpers/buildCli.ts`) against it.
-  Precedents: `test/unit/smoke.test.ts`, `test/integration/cli.smoke.test.ts`.
+  Precedents: `test/unit/smoke.test.ts`, `test/integration/cli.smoke.test.ts`. The report's browser
+  behaviour is tested in `test/browser/` (vitest project `browser`), asserting on Chart.js data, not pixels.
 - **Child processes:** spawn `git` with `execFile` / `spawn` and an **argument array — never a
   shell string**. Stream `blame` output; run it with bounded concurrency.
 - **IDs:** none generated. Identity = commit SHA, blob SHA, file path; authors keyed by normalized email.

@@ -29,6 +29,6 @@
 | [T19](./t19-wire-the-composition-root.md) | Wire main.ts: adapters, preflight, run, progress printing, result lines and docs for src/pipeline | wiring | Serhii Serdiuk | M | T4, T10, T11, T12, T14, T18 | done | COMMIT |
 | [T20](./t20-tests-figure-fidelity.md) | Prove figure fidelity end to end: incremental equals naive blame, hostile config, mailmap and alias cases, determinism | tests | Serhii Serdiuk | M | T19 | done | COMMIT |
 | [T21](./t21-tests-safety-and-read-only.md) | Prove the run is safe: repository unchanged on every path, existing report kept on failure, offline and injection-proof output | tests | Serhii Serdiuk | M | T19 | done | COMMIT |
-| [T22](./t22-tests-report-in-the-browser.md) | Open the generated report in a headless browser and prove the switches, the marks and that nothing injected runs | tests | Serhii Serdiuk | M | T19 | todo | — |
+| [T22](./t22-tests-report-in-the-browser.md) | Open the generated report in a headless browser and prove the switches, the marks and that nothing injected runs | tests | Serhii Serdiuk | M | T19 | done | COMMIT |
 
 **Total:** 22 tasks, ~19 person-days (S = ½ day, M = L = 1 day; every task ≤ 1 day).

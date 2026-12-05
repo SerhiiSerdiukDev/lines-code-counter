@@ -148,3 +148,56 @@ export function writeHostileConfig(dir: string): string {
 export function removeDir(dir: string): void {
   rmSync(dir, { recursive: true, force: true });
 }
+
+/** Hostile values for the injection fixture (AC-16b). git keeps no < or > in an author name and
+ * no > in an address, so the identity carries what survives; full markup arrives through paths. */
+export const INJECTION = {
+  name: `Evil & "Co" 'x' >gt\u2028end`,
+  email: 'evil<img src=x onerror=window.pwned=3@example.test',
+  message: '</script><script>window.pwned=4</script>',
+  rootTail: 'x</script><script>window.pwned=1</script>',
+  ext: '.<img src=x onerror=alert(2)>',
+} as const;
+
+/**
+ * A repository whose one commit carries the hostile identity and message (written as a raw commit
+ * object), with a hostile file extension, cloned to `<work>/<INJECTION.rootTail>`. Returns the
+ * clone's root; `origin` is removed with `work`'s caller through the returned cleanup.
+ */
+export function buildInjectionClone(work: string): { root: string; cleanup: () => void } {
+  const origin = createTempRepo();
+  writeFileSync(join(origin.dir, 'a.ts'), 'x\ny\n');
+  writeFileSync(join(origin.dir, `b${INJECTION.ext}`), 'z\n');
+  origin.git(['add', '-A']);
+  const tree = origin.git(['write-tree']);
+  const body = `tree ${tree}\nauthor ${INJECTION.name} <${INJECTION.email}> 1704844800 +0000\ncommitter Test User <tu@example.test> 1704844800 +0000\n\n${INJECTION.message}\n`;
+  const sha = execFileSync('git', ['hash-object', '-t', 'commit', '-w', '--literally', '--stdin'], {
+    cwd: origin.dir,
+    input: body,
+    encoding: 'utf8',
+  }).trim();
+  origin.git(['update-ref', 'refs/heads/main', sha]);
+  const root = join(work, INJECTION.rootTail);
+  execFileSync('git', ['clone', '--quiet', origin.dir, root], {
+    env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+  });
+  return { root, cleanup: () => origin.cleanup() };
+}
+
+/**
+ * Twelve authors and three file types from 2022-03 to 2024-05: a multi-year history whose last
+ * year ends before December, with more than ten authors at HEAD (AC-08, AC-09b, AC-11, AC-12).
+ */
+export function buildManyAuthorsRepo(): TempRepo {
+  const repo = createTempRepo();
+  const exts = ['.ts', '.md', '.py'];
+  for (let i = 0; i < 12; i += 1) {
+    const month = 3 + i * 2; // 2022-03, 2022-05, … 2024-01
+    const date = `${2022 + Math.floor((month - 1) / 12)}-${String(((month - 1) % 12) + 1).padStart(2, '0')}-10T09:00:00Z`;
+    const author = { name: `Test User ${String(i + 1).padStart(2, '0')}`, email: `user${i + 1}@example.test` };
+    const content = Array.from({ length: i + 2 }, (_, n) => `line ${n}`).join('\n');
+    commit(repo, author, date, `user ${i + 1}`, { [`src/f${i + 1}${exts[i % 3] ?? '.ts'}`]: `${content}\n` });
+  }
+  commit(repo, { name: 'Test User 01', email: 'user1@example.test' }, '2024-05-20T09:00:00Z', 'last', { 'src/f1.ts': 'line 0\nline 1\nmay\n' });
+  return repo;
+}

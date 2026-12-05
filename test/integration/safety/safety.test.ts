@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { cliEntry } from '../../helpers/buildCli.js';
+import { buildInjectionClone, INJECTION } from '../../helpers/fixtures.js';
 import { snapshotRepoState } from '../../helpers/repoState.js';
 import { createTempRepo, type TempRepo } from '../../helpers/tempRepo.js';
 
@@ -110,37 +111,23 @@ describe('read-only to the analysed repository on every path (AC-21, AC-02b)', (
 });
 
 describe('the report is offline and injection-proof (AC-01, AC-16b)', () => {
-  // git keeps no < or > in an author name and no > in an address, so a hostile identity carries
-  // what survives (& " ' > U+2028 in the name, < in the address); full markup arrives through paths.
-  const NAME = `Evil & "Co" 'x' >gt\u2028end`;
-  const EMAIL = 'evil<img src=x onerror=window.pwned=3@example.test';
-  const MESSAGE = '</script><script>window.pwned=4</script>';
-  const ROOT_TAIL = 'x</script><script>window.pwned=1</script>';
-  const EXT = '.<img src=x onerror=alert(2)>';
-  let origin: TempRepo;
+  const { name: NAME, ext: EXT } = INJECTION;
   let work: string;
+  let cleanupOrigin: () => void;
   let html: string;
   let markup: string;
 
   beforeAll(() => {
-    origin = createTempRepo();
-    writeFileSync(join(origin.dir, 'a.ts'), 'x\ny\n');
-    writeFileSync(join(origin.dir, `b${EXT}`), 'z\n');
-    origin.git(['add', '-A']);
-    const tree = origin.git(['write-tree']);
-    const body = `tree ${tree}\nauthor ${NAME} <${EMAIL}> 1704844800 +0000\ncommitter Test User <tu@example.test> 1704844800 +0000\n\n${MESSAGE}\n`;
-    const sha = execFileSync('git', ['hash-object', '-t', 'commit', '-w', '--literally', '--stdin'], { cwd: origin.dir, input: body, encoding: 'utf8' }).trim();
-    origin.git(['update-ref', 'refs/heads/main', sha]);
     work = realpathSync(mkdtempSync(join(tmpdir(), 'lcc-inject-')));
-    const root = join(work, ROOT_TAIL);
-    execFileSync('git', ['clone', '--quiet', origin.dir, root], { env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
-    const res = lccIn(work, ['-o', join(work, 'r.html'), root]);
+    const fixture = buildInjectionClone(work);
+    cleanupOrigin = fixture.cleanup;
+    const res = lccIn(work, ['-o', join(work, 'r.html'), fixture.root]);
     expect(res.stderr).toBe('lcc: report written\n');
     html = readFileSync(join(work, 'r.html'), 'utf8');
     markup = html.replace(/(<script[^>]*>)[\s\S]*?(<\/script>)/g, '$1$2');
   });
   afterAll(() => {
-    origin.cleanup();
+    cleanupOrigin();
     rmSync(work, { recursive: true, force: true });
   });
 
