@@ -12,7 +12,7 @@
 | [T2](./t02-config-file-and-alias-list.md) | Parse and shape-validate the JSON configuration file and reject alias-list conflicts | domain | Serhii Serdiuk | M | T1 | done | COMMIT |
 | [T3](./t03-ignore-patterns.md) | Define the default noise patterns, validate ignore patterns and merge all sources with their origin | domain | Serhii Serdiuk | S | T1 | done | COMMIT |
 | [T4](./t04-cli-arguments-and-options.md) | Parse the lcc command line into RunOptions, resolve the report path and read the configuration file bytes | ports | Serhii Serdiuk | M | T1 | done | COMMIT |
-| [T5](./t05-analysis-file-type-and-counted-entries.md) | Classify file types and decide which tree entries are counted | domain | Serhii Serdiuk | S | T1 | todo | — |
+| [T5](./t05-analysis-file-type-and-counted-entries.md) | Classify file types and decide which tree entries are counted | domain | Serhii Serdiuk | S | T1 | done | COMMIT |
 | [T6](./t06-analysis-identity-resolution.md) | Resolve each commit to one author by mailmap plus alias list and record alias overrides | domain | Serhii Serdiuk | S | T1 | todo | — |
 | [T7](./t07-analysis-sample-points.md) | Select one sample point per UTC month along the first-parent timeline, with no gaps | domain | Serhii Serdiuk | S | T1 | todo | — |
 | [T8](./t08-analysis-composition-and-tables.md) | Aggregate per-path line counts into the composition at a sample point, assert equal totals and build the current tables | domain | Serhii Serdiuk | M | T1 | todo | — |
