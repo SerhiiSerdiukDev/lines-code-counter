@@ -333,7 +333,7 @@
         "test/unit/report/page.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t15-report-shell-escaping-and-notices.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T16",
