@@ -402,7 +402,7 @@
         "test/integration/report/output.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t18-report-render-and-atomic-write.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T19",
