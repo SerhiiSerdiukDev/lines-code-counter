@@ -314,4 +314,4 @@ Traceability and decisions taken in this session:
 
 ## 8. Open questions
 
-- [ ] How large is the target repository (first-parent commits, tracked files, lines), and what full-history runtime is acceptable? Default now: no runtime target; monthly sampling as specified. — owner: Serhii Serdiuk, due: before `/sdd:design lines-code-counter` (recon pass from roadmap step 6)
+- [ ] How large is the target repository (first-parent commits, tracked files, lines), and what full-history runtime is acceptable? Default now: no runtime target; monthly sampling as specified. — owner: Serhii Serdiuk, due: before roadmap step 6 starts; recon numbers wanted before `/sdd:tasks lines-code-counter` (recon pass from roadmap step 6). Re-dated 2026-12-05 by owner decision during `design`, which proceeded on the default (no runtime target, monthly sampling); tracked in sad.md §11
