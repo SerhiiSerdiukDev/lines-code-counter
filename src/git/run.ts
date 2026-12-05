@@ -5,7 +5,6 @@
  */
 import { spawn } from 'node:child_process';
 import { devNull } from 'node:os';
-import { createInterface } from 'node:readline';
 
 import { AppError } from '../shared/errors.js';
 
@@ -18,6 +17,8 @@ export interface GitOptions {
   readonly env?: Readonly<Record<string, string>>;
   /** Skip the isolation flags — only for `git --version`, which must run on any git. */
   readonly plain?: boolean;
+  /** Record separator of stdout: newline (default) or NUL for `-z` output. */
+  readonly separator?: '\n' | '\0';
 }
 
 /** Global options every analysis command gets (all supported since MIN_GIT_VERSION). */
@@ -65,7 +66,7 @@ function subcommandOf(args: readonly string[]): string {
 }
 
 /**
- * Runs git and streams stdout to `onLine` one line at a time (without the newline).
+ * Runs git and streams stdout to `onLine` one record at a time (without its separator).
  * Resolves when git exits successfully.
  */
 export function streamGit(args: readonly string[], opts: GitOptions, onLine: (line: string) => void): Promise<void> {
@@ -87,17 +88,30 @@ export function streamGit(args: readonly string[], opts: GitOptions, onLine: (li
     child.stderr.on('data', (chunk: string) => {
       if (stderr.length < 64 * 1024) stderr += chunk;
     });
-    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
-    lines.on('line', (line) => {
+    const separator = opts.separator ?? '\n';
+    let pending = '';
+    const emit = (record: string): void => {
       if (settled) return;
       try {
-        onLine(line);
+        onLine(record);
       } catch (err) {
         fail(err instanceof Error ? err : new Error(String(err)));
       }
+    };
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => {
+      const parts = (pending + chunk).split(separator);
+      pending = parts.pop() ?? '';
+      for (const part of parts) emit(part);
     });
     const exited = new Promise<number | null>((r) => child.on('close', (code) => r(code)));
-    const drained = new Promise<void>((r) => lines.on('close', () => r()));
+    const drained = new Promise<void>((r) =>
+      child.stdout.on('end', () => {
+        if (pending !== '') emit(pending);
+        pending = '';
+        r();
+      }),
+    );
     void Promise.all([exited, drained]).then(([code]) => {
       if (settled) return;
       if (code === 0 || (code !== null && opts.okExitCodes?.includes(code) === true)) {

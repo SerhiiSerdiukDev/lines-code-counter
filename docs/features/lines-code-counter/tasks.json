@@ -238,7 +238,7 @@
         "test/integration/git/history.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t11-git-history-queries.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T12",
