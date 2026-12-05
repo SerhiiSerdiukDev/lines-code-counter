@@ -124,6 +124,19 @@ describe('git/repo — probeRepository', () => {
     );
   });
 
+  it.skipIf(process.getuid?.() === 0)('rejects an unreadable .git with PERMISSION_DENIED naming it (AC-19, review F-11)', async () => {
+    const locked = join(scratch, 'locked-git');
+    git(scratch, ['init', '--quiet', locked]);
+    chmodSync(join(locked, '.git'), 0o000);
+    try {
+      const err = await rejection(probeRepository(locked));
+      expect(err.code).toBe('PERMISSION_DENIED');
+      expect(err.message).toBe(`cannot read ${q(join(locked, '.git'))}: permission denied`);
+    } finally {
+      chmodSync(join(locked, '.git'), 0o755);
+    }
+  });
+
   it.skipIf(process.getuid?.() === 0)('rejects an unreadable folder with PERMISSION_DENIED (AC-19)', async () => {
     const locked = join(scratch, 'locked');
     mkdirSync(locked);

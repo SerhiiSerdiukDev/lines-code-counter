@@ -1,10 +1,12 @@
 /** Repository probes for the preflight (contracts/cli.md §7 rows 7–8; AC-17, AC-17b, AC-18, AC-19). */
-import { readdir, stat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, readdir, stat } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 
 import { AppError } from '../shared/errors.js';
 import { quoteForTerminal } from '../shared/quote.js';
 import type { CommitSha } from '../shared/types.js';
-import { runGit } from './run.js';
+import { GitFailedError, runGit } from './run.js';
 
 export interface RepositoryInfo {
   /** The working tree's top level (a linked working copy's own top level). */
@@ -29,9 +31,55 @@ function osReason(err: unknown): string {
   return code ?? (err instanceof Error ? err.message : String(err));
 }
 
+const notAnalysable = (path: string, reason: string): AppError =>
+  new AppError('NOT_A_CLONE', `${quoteForTerminal(path)} is not an analysable clone: ${reason}`);
+
+/** How a failed probe is reported, from git's first stderr line (AC-17, AC-19, review F-11). */
+export function probeFailure(path: string, detail: string): AppError {
+  if (/dubious ownership/i.test(detail)) {
+    return notAnalysable(
+      path,
+      'git refuses it because it belongs to another user (dubious ownership). lcc ignores personal git settings, so a safe.directory entry there does not apply; run lcc as the owner of the repository.',
+    );
+  }
+  if (/permission denied/i.test(detail)) {
+    return new AppError('PERMISSION_DENIED', `cannot read ${quoteForTerminal(path)}: permission denied`);
+  }
+  if (/not a git repository/i.test(detail)) return notAnalysable(path, 'it is not inside a git repository');
+  return notAnalysable(path, `git could not read it: ${detail}`);
+}
+
+/**
+ * The nearest `.git` at or above `path` that this user cannot read, if that is the one git would
+ * use. git itself only says "not a git repository" for it.
+ */
+async function unreadableGitDir(path: string): Promise<string | undefined> {
+  for (let dir = path; ; dir = dirname(dir)) {
+    const entry = join(dir, '.git');
+    const kind = await stat(entry).then(
+      (s) => (s.isDirectory() ? 'dir' : 'file'),
+      (err: NodeJS.ErrnoException) => (err.code === 'EACCES' ? 'locked' : undefined),
+    );
+    if (kind === 'locked') return entry;
+    if (kind !== undefined) {
+      const mode = kind === 'dir' ? constants.R_OK | constants.X_OK : constants.R_OK;
+      return access(entry, mode).then(
+        () => undefined,
+        () => entry,
+      );
+    }
+    if (dirname(dir) === dir) return undefined;
+  }
+}
+
 export async function probeRepository(path: string): Promise<RepositoryInfo> {
-  const notAClone = (reason: string): AppError =>
-    new AppError('NOT_A_CLONE', `${quoteForTerminal(path)} is not an analysable clone: ${reason}`);
+  const notAClone = (reason: string): AppError => notAnalysable(path, reason);
+  const failed = async (err: unknown): Promise<never> => {
+    if (!(err instanceof GitFailedError)) throw err;
+    const locked = await unreadableGitDir(path);
+    if (locked !== undefined) throw new AppError('PERMISSION_DENIED', `cannot read ${quoteForTerminal(locked)}: permission denied`);
+    throw probeFailure(path, err.detail);
+  };
   const cannotRead = (err: unknown): AppError =>
     new AppError('PERMISSION_DENIED', `cannot read ${quoteForTerminal(path)}: ${osReason(err)}`);
 
@@ -52,24 +100,14 @@ export async function probeRepository(path: string): Promise<RepositoryInfo> {
   const git = (args: string[], okExitCodes: number[] = []) => runGit(args, { cwd: path, okExitCodes });
   const lines = (out: string) => out.split('\n').filter((l) => l !== '');
 
-  let bare: string;
-  try {
-    bare = (await git(['rev-parse', '--is-bare-repository'])).trim();
-  } catch (err) {
-    if (err instanceof AppError && err.code === 'GIT_FAILED') throw notAClone('it is not inside a git repository');
-    throw err;
-  }
+  const bare = (await git(['rev-parse', '--is-bare-repository']).catch(failed)).trim();
   if (bare === 'true') throw notAClone('it is a bare repository with no checked-out files');
 
-  let located: string[];
-  try {
-    located = lines(
-      await git(['rev-parse', '--path-format=absolute', '--show-toplevel', '--absolute-git-dir', '--git-common-dir', '--is-shallow-repository']),
-    );
-  } catch (err) {
-    if (err instanceof AppError && err.code === 'GIT_FAILED') throw notAClone('it is not inside a git repository');
-    throw err;
-  }
+  const located = lines(
+    await git(['rev-parse', '--path-format=absolute', '--show-toplevel', '--absolute-git-dir', '--git-common-dir', '--is-shallow-repository']).catch(
+      failed,
+    ),
+  );
   const [root = '', gitDir = '', commonDir = '', shallow = ''] = located;
 
   const headSha = (await git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], [1])).trim();
