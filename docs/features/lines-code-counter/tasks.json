@@ -438,7 +438,7 @@
         "docs/architecture-map.md"
       ],
       "file": "docs/features/lines-code-counter/tasks/t19-wire-the-composition-root.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T20",

@@ -1,25 +1,53 @@
 #!/usr/bin/env node
 /**
  * lcc — composition root. The only place modules are wired together:
- * cli → git → analysis → report. AppError → one stderr line + mapped exit code.
+ * cli → pipeline (preflight, walk) → git / analysis → report. AppError → one stderr line +
+ * mapped exit code. Never calls process.exit.
  */
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { parseArgs } from 'node:util';
 
+import {
+  binaryPaths,
+  blameCounts,
+  createEmptyWorkTree,
+  emptyTreeSha,
+  lfsPointers,
+  listTree,
+  probeGitVersion,
+  probeRepository,
+  readIdentities,
+  readTimeline,
+  removeEmptyWorkTree,
+  touchedPaths,
+} from '../git/index.js';
+import type { Clock, GitPort, OutputPort } from '../pipeline/index.js';
+import { preflight, runAnalysis } from '../pipeline/index.js';
+import { createOutputAdapter, removePendingTemps, renderReport } from '../report/index.js';
 import { AppError, exitCodeFor, INTERNAL_EXIT_CODE } from '../shared/errors.js';
+import { parseCliArgs } from './args.js';
+import { readConfigBytes } from './configBytes.js';
+import { HELP_TEXT } from './help.js';
+import { createProgressPrinter } from './progressPrinter.js';
 
-const USAGE = 'Usage: lcc [--version] [--help] [--verbose]';
-
-interface Io {
+export interface Io {
   stdout: (line: string) => void;
   stderr: (line: string) => void;
+  /** Raw stderr writes for the progress line. */
+  progress?: (text: string) => void;
+  isTTY?: boolean;
+  cwd?: string;
 }
 
 const defaultIo: Io = {
   stdout: (line) => process.stdout.write(`${line}\n`),
   stderr: (line) => process.stderr.write(`${line}\n`),
+  progress: (text) => process.stderr.write(text),
+  isTTY: process.stderr.isTTY,
 };
+
+/** Cleanup for an interrupted run (SIGINT/SIGTERM); best effort. */
+const cleanups = new Set<() => void>();
 
 function readVersion(): string {
   // dist/cli/main.js and src/cli/main.ts both sit two levels below package.json.
@@ -28,40 +56,67 @@ function readVersion(): string {
   return pkg.version;
 }
 
-function parse(argv: readonly string[]) {
-  try {
-    return parseArgs({
-      args: [...argv],
-      strict: true,
-      allowPositionals: false,
-      options: {
-        version: { type: 'boolean', short: 'v' },
-        help: { type: 'boolean', short: 'h' },
-        verbose: { type: 'boolean' },
-      },
-    }).values;
-  } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
-    throw new AppError('USAGE', `${reason}. ${USAGE}`);
-  }
-}
+const clock: Clock = { now: () => performance.now() };
 
-/** Runs the CLI and returns the process exit code. Never calls process.exit. */
-export function run(argv: readonly string[], io: Io = defaultIo): number {
+/** Runs the CLI and resolves to the process exit code. Never calls process.exit. */
+export async function run(argv: readonly string[], io: Io = defaultIo): Promise<number> {
   const verbose = argv.includes('--verbose');
+  let emptyWorkTree: string | undefined;
+  const emptyDir = (): string => (emptyWorkTree ??= createEmptyWorkTree());
+  const cleanup = (): void => {
+    if (emptyWorkTree !== undefined) removeEmptyWorkTree(emptyWorkTree);
+    emptyWorkTree = undefined;
+    removePendingTemps();
+  };
+  cleanups.add(cleanup);
+  const printer = createProgressPrinter(io.progress ?? (() => undefined), io.isTTY === true);
+
   try {
-    const options = parse(argv);
-    if (options.version) {
+    const cwd = io.cwd ?? process.cwd();
+    const parsed = parseCliArgs(argv, cwd);
+    if (parsed.kind === 'version') {
       io.stdout(readVersion());
       return 0;
     }
-    if (options.help) {
-      io.stdout(USAGE);
+    if (parsed.kind === 'help') {
+      io.stdout(HELP_TEXT);
       return 0;
     }
-    io.stdout(USAGE);
+    const { options } = parsed;
+    const configText = options.configPath === undefined ? undefined : readConfigBytes(options.configPath);
+
+    const git: GitPort = {
+      probeVersion: () => probeGitVersion(),
+      probeRepository,
+      readTimeline,
+      readIdentities: (root, headSha) => readIdentities(root, headSha, emptyDir()),
+      touchedPaths,
+      listTree,
+      binaryPaths: async (root, fromSha, toSha) =>
+        binaryPaths(root, fromSha ?? (await emptyTreeSha(root)), toSha, emptyDir()),
+      lfsPointers,
+      blameCounts,
+    };
+    const output: OutputPort = createOutputAdapter();
+
+    const pre = await preflight(options, configText, { git, output }, cwd);
+    const { model, timings } = await runAnalysis(pre, git, { jobs: options.jobs, clock, progress: printer.sink });
+    const renderStart = clock.now();
+    const html = renderReport(model);
+    const { replaced } = await output.writeAtomic(pre.reportPath, html);
+    const renderMs = clock.now() - renderStart;
+
+    printer.finish();
+    io.stderr(replaced ? 'lcc: report written, replaced the existing file' : 'lcc: report written');
+    if (options.verbose) {
+      for (const t of [...timings, { phase: 'rendering', ms: renderMs }]) {
+        io.stderr(`lcc: timing ${t.phase} ${Math.round(t.ms)} ms`);
+      }
+    }
+    io.stdout(pre.reportPath);
     return 0;
   } catch (err) {
+    printer.finish();
     if (err instanceof AppError) {
       io.stderr(`lcc: ${err.message}`);
       return exitCodeFor(err.code);
@@ -70,6 +125,9 @@ export function run(argv: readonly string[], io: Io = defaultIo): number {
     io.stderr(`lcc: internal error: ${message}`);
     if (verbose && err instanceof Error && err.stack) io.stderr(err.stack);
     return INTERNAL_EXIT_CODE;
+  } finally {
+    cleanup();
+    cleanups.delete(cleanup);
   }
 }
 
@@ -80,5 +138,14 @@ function isEntryPoint(): boolean {
 }
 
 if (isEntryPoint()) {
-  process.exitCode = run(process.argv.slice(2));
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(signal, () => {
+      for (const c of cleanups) c();
+      // Re-raise with the default handler so the exit status reflects the signal.
+      process.kill(process.pid, signal);
+    });
+  }
+  void run(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  });
 }

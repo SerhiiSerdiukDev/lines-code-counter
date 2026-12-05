@@ -38,6 +38,19 @@ describe('lcc CLI (skeleton smoke)', () => {
     expect(res.stdout.trim()).toBe(pkg.version);
   });
 
+  it('no arguments is a usage error (exit 2)', () => {
+    const res = lcc();
+    expect(res.status).toBe(2);
+    expect(res.stdout).toBe('');
+    expect(res.stderr).toBe('lcc: missing <repo>. Usage: lcc [options] <repo>\n');
+  });
+
+  it('--help prints the help text and exits 0', () => {
+    const res = lcc('--help');
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/^Usage: lcc \[options\] <repo>\n/);
+  });
+
   it('an unknown flag exits non-zero with a one-line usage message on stderr', () => {
     const res = lcc('--no-such-flag');
     expect(res.status).not.toBe(0);

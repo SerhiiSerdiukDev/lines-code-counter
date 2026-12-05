@@ -1,0 +1,94 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { cliEntry } from '../helpers/buildCli.js';
+import { createTempRepo, type TempRepo } from '../helpers/tempRepo.js';
+
+const ada = { name: 'Test User', email: 'tu@example.test' };
+const bob = { name: 'Other User', email: 'other@example.test' };
+
+describe('lcc end to end (built CLI)', () => {
+  let repo: TempRepo;
+  let out: string;
+
+  beforeAll(() => {
+    repo = createTempRepo();
+    mkdirSync(join(repo.dir, 'src'));
+    repo.commit({ 'src/a.ts': 'a\nb\n', 'README.md': '# r\n' }, { author: ada, date: '2023-11-15T12:00:00Z', message: 'one' });
+    repo.commit({ 'src/b.ts': 'x\ny\nz\n', 'package-lock.json': '{}\n' }, { author: bob, date: '2024-01-20T12:00:00Z', message: 'two' });
+    repo.commit({ 'src/a.ts': 'a\nB\n' }, { author: bob, date: '2024-03-02T12:00:00Z', message: 'three' });
+    out = realpathSync(mkdtempSync(join(tmpdir(), 'lcc-cli-out-')));
+  });
+  afterAll(() => {
+    repo.cleanup();
+    rmSync(out, { recursive: true, force: true });
+  });
+
+  const lcc = (args: string[], env: NodeJS.ProcessEnv = process.env, cwd = out) =>
+    spawnSync(process.execPath, [cliEntry, ...args], { cwd, env, encoding: 'utf8' });
+
+  it('writes the report in the current folder and prints its absolute path (AC-01)', () => {
+    const res = lcc([repo.dir]);
+    expect(res.stderr).toBe('lcc: report written\n');
+    expect(res.status).toBe(0);
+    const name = readdirSync(out).find((f) => f.endsWith('-lcc.html')) ?? '';
+    expect(res.stdout).toBe(`${join(out, name)}\n`);
+    const html = readFileSync(join(out, name), 'utf8');
+    expect(html).toContain('<section id="by-file-type">');
+    expect(html).toContain('<canvas id="chart-line"');
+    expect(html).toContain('<canvas id="chart-stacked"');
+    const data = JSON.parse(/<script type="application\/json" id="lcc-data">([^<]*)<\/script>/.exec(html)?.[1] ?? '') as {
+      views: { monthlyFileType: { periods: string[]; totals: number[] } };
+    };
+    expect(data.views.monthlyFileType.periods).toEqual(['2023-11', '2023-12', '2024-01', '2024-02', '2024-03']);
+    expect(data.views.monthlyFileType.totals).toEqual([3, 3, 6, 6, 6]); // package-lock.json is noise
+  });
+
+  it('replaces the existing report and says so (AC-02)', () => {
+    const target = join(out, 'fixed.html');
+    expect(lcc(['-o', target, repo.dir]).stderr).toBe('lcc: report written\n');
+    const res = lcc(['-o', target, repo.dir]);
+    expect(res.status).toBe(0);
+    expect(res.stderr).toBe('lcc: report written, replaced the existing file\n');
+    expect(res.stdout).toBe(`${target}\n`);
+  });
+
+  it('analyses the whole repository from a subfolder and names its root (AC-17b)', () => {
+    const target = join(out, 'sub.html');
+    const res = lcc(['-o', target, join(repo.dir, 'src')]);
+    expect(res.status).toBe(0);
+    expect(readFileSync(target, 'utf8')).toContain(realpathSync(repo.dir));
+  });
+
+  it('prints per-phase timings with --verbose', () => {
+    const res = lcc(['--verbose', '-o', join(out, 'v.html'), repo.dir]);
+    expect(res.status).toBe(0);
+    for (const phase of ['reading history', 'resolving authors', 'sampling', 'rendering']) {
+      expect(res.stderr).toMatch(new RegExp(`^lcc: timing ${phase} \\d+ ms$`, 'm'));
+    }
+  });
+
+  it('stops with exit 6 when git is not on PATH (AC-20)', () => {
+    const res = lcc(['-o', join(out, 'nogit.html'), repo.dir], { ...process.env, PATH: '/nonexistent-lcc' });
+    expect(res.status).toBe(6);
+    expect(res.stdout).toBe('');
+    expect(res.stderr).toBe('lcc: git was not found on PATH; install git and make sure the git command is reachable\n');
+    expect(existsSync(join(out, 'nogit.html'))).toBe(false);
+  });
+
+  it('refuses to write into the analysed repository (AC-02c)', () => {
+    const res = lcc([repo.dir], process.env, repo.dir);
+    expect(res.status).toBe(10);
+    expect(res.stderr).toMatch(/^lcc: ".*" is inside the analysed repository ".*"; lcc never writes into it\. Choose a location outside it with --output\n$/);
+  });
+
+  it('leaves no temporary folder behind', () => {
+    const before = readdirSync(tmpdir()).filter((f) => f.startsWith('lcc-empty-')).length;
+    lcc(['-o', join(out, 't.html'), repo.dir]);
+    expect(readdirSync(tmpdir()).filter((f) => f.startsWith('lcc-empty-')).length).toBe(before);
+  });
+});

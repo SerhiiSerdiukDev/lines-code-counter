@@ -25,13 +25,17 @@ TypeScript (`strict`, ESM, `nodenext`) on Node.js 24 LTS, npm. CLI args via buil
 
 ## Module layout and dependency direction
 
-Pipeline with light ports/adapters ([ADR-0002](docs/adr/0002-structure-as-pipeline-with-ports-and-adapters.md)):
-`cli → git → analysis → report`, dependencies point **inward to `analysis`**.
+Pipeline with light ports/adapters ([ADR-0002](docs/adr/0002-structure-as-pipeline-with-ports-and-adapters.md)),
+plus an application layer `src/pipeline/` ([feature ADR-0005](docs/features/lines-code-counter/adr/0005-orchestrate-the-run-in-an-application-layer-pipeline-module.md)):
+`cli → pipeline → (git via GitPort, analysis) → report`, dependencies point **inward to `analysis`**.
+`analysis` and `config` import only `shared`; `pipeline` imports `analysis`, `config`, `shared` and
+declares the ports `git` and `report` satisfy structurally; only `cli` imports adapters.
 
 | Module | Role |
 |---|---|
 | `src/cli/` | Driving port. `main.ts` is the bin entry and the **only composition root** |
-| `src/config/` | Run options, default noise ignore list, user ignore patterns |
+| `src/config/` | Run options, default noise ignore list, user ignore patterns, JSON config file, alias list |
+| `src/pipeline/` | App layer: ports, fail-closed preflight, sample-point walk with incremental re-blame, progress |
 | `src/git/` | Adapter over the system `git` CLI — returns typed data |
 | `src/analysis/` | **Pure** domain: classify, attribute, aggregate. No I/O, plain data in/out |
 | `src/report/` | Adapter: renders aggregates to one escaped HTML string and writes it |
