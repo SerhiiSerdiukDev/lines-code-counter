@@ -273,6 +273,7 @@
       ],
       "acs": [
         "AC-02c",
+        "AC-07",
         "AC-18",
         "AC-19"
       ],
@@ -472,6 +473,7 @@
       "acs": [
         "AC-01",
         "AC-02b",
+        "AC-07",
         "AC-16b",
         "AC-19",
         "AC-21"
@@ -762,7 +764,7 @@
         "docs/features/lines-code-counter/sad.md"
       ],
       "file": "docs/features/lines-code-counter/tasks/t34-end-to-end-stops-and-traceability.md",
-      "status": "todo"
+      "status": "done"
     }
   ]
 }

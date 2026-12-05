@@ -4,7 +4,7 @@ title: "Declare the pipeline ports and run the fail-closed preflight in the fixe
 layer: "app"
 deps: ["T2", "T3", "T4"]
 blocks: ["T14"]
-acs: ["AC-02c", "AC-18", "AC-19"]
+acs: ["AC-02c", "AC-07", "AC-18", "AC-19"]
 files_hint: ["src/pipeline/ports.ts", "src/pipeline/preflight.ts", "test/unit/pipeline/preflight.test.ts"]
 owner: "Serhii Serdiuk"
 estimate: "M"

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { cliEntry } from '../../helpers/buildCli.js';
 import { buildInjectionClone, INJECTION } from '../../helpers/fixtures.js';
-import { snapshotRepoState } from '../../helpers/repoState.js';
+import { snapshotRepoState, snapshotTree } from '../../helpers/repoState.js';
 import { createTempRepo, type TempRepo } from '../../helpers/tempRepo.js';
 
 const isRoot = process.getuid?.() === 0;
@@ -75,7 +75,11 @@ describe('read-only to the analysed repository on every path (AC-21, AC-02b)', (
   });
 
   it('bad ignore pattern (exit 4)', () => {
-    check(['-o', report(), '--ignore', '!keep.ts', repo.dir], 4, /^lcc: ignore pattern "!keep\.ts" from the command line is not accepted/);
+    check(
+      ['-o', report(), '--ignore', '!keep.ts', repo.dir],
+      4,
+      /^lcc: ignore pattern "!keep\.ts" from the command line is not accepted: re-including files with a leading ! is not supported\n$/,
+    );
   });
 
   it('alias conflict (exit 5)', () => {
@@ -107,6 +111,87 @@ describe('read-only to the analysed repository on every path (AC-21, AC-02b)', (
     chmodSync(loose, 0o644);
     unlinkSync(loose);
     check(['-o', report(), repo.dir], 12, /^lcc: git .* failed at 2024-02 \([0-9a-f]{12}\)/);
+  });
+});
+
+describe('every US-08 stop on the built CLI: one line, no report, target untouched (AC-17, AC-18, AC-19, AC-21, AC-22)', () => {
+  let origin: TempRepo;
+  let work: string;
+  const report = (): string => join(work, 'report.html');
+  const EXISTING = '<!-- an earlier report -->\n';
+  const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+  const git = (cwd: string, args: string[]) => spawnSync('git', args, { cwd, env: gitEnv, encoding: 'utf8' });
+
+  beforeAll(() => {
+    origin = createTempRepo();
+    origin.commit({ 'a.ts': 'one\n' }, { author: ada, date: '2024-01-10T00:00:00Z', message: 'one' });
+    origin.commit({ 'b.ts': 'two\n' }, { author: ada, date: '2024-02-10T00:00:00Z', message: 'two' });
+    origin.git(['config', 'uploadpack.allowFilter', 'true']);
+    work = realpathSync(mkdtempSync(join(tmpdir(), 'lcc-stops-')));
+  });
+  afterAll(() => {
+    origin.cleanup();
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  /** Runs lcc on `target` and proves the stop: exit code, one stderr line, old report kept, target unchanged. */
+  function stop(target: string, extra: string[], status: number, stderr: RegExp): void {
+    writeFileSync(report(), EXISTING);
+    const before = snapshotTree(target);
+    const res = lccIn(work, ['-o', report(), ...extra, target]);
+    expect(res.stderr).toMatch(stderr);
+    expect(res.stderr.trimEnd().split('\n')).toHaveLength(1);
+    expect(res.status).toBe(status);
+    expect(res.stdout).toBe('');
+    expect(readFileSync(report(), 'utf8')).toBe(EXISTING);
+    expect(tempsIn(work)).toEqual([]);
+    expect(snapshotTree(target)).toEqual(before);
+  }
+
+  it('an invalid configuration file (exit 3)', () => {
+    const config = join(work, 'bad.json');
+    writeFileSync(config, '{"bogus": 1}');
+    stop(origin.dir, ['-c', config], 3, /^lcc: configuration file ".*bad\.json": unknown key "bogus"\n$/);
+  });
+
+  it('a plain folder, a bare repository and a repository with no commits (exit 8)', () => {
+    const plain = join(work, 'plain');
+    mkdirSync(plain);
+    writeFileSync(join(plain, 'x.ts'), 'x\n');
+    stop(plain, [], 8, /^lcc: ".*plain" is not an analysable clone: it is not inside a git repository\n$/);
+    const bare = join(work, 'bare.git');
+    git(work, ['clone', '--quiet', '--bare', origin.dir, bare]);
+    stop(bare, [], 8, /is not an analysable clone: it is a bare repository with no checked-out files\n$/);
+    const empty = join(work, 'empty');
+    git(work, ['init', '--quiet', empty]);
+    stop(empty, [], 8, /is not an analysable clone: the repository has no commits\n$/);
+  });
+
+  it('a shallow clone and a partial clone, with nothing fetched (exit 9)', () => {
+    const shallow = join(work, 'shallow');
+    git(work, ['clone', '--quiet', '--depth', '1', `file://${origin.dir}`, shallow]);
+    stop(shallow, [], 9, /is a shallow clone; lcc needs the complete history.*git fetch --unshallow/);
+    const partial = join(work, 'partial');
+    git(work, ['clone', '--quiet', '--filter=blob:none', `file://${origin.dir}`, partial]);
+    stop(partial, [], 9, /is a partial clone; lcc needs the complete history.*without --filter/);
+  });
+
+  it.skipIf(isRoot)('an unreadable repository (exit 11) names what cannot be read', () => {
+    const locked = join(work, 'locked');
+    git(work, ['clone', '--quiet', origin.dir, locked]);
+    const before = snapshotTree(locked);
+    writeFileSync(report(), EXISTING);
+    chmodSync(join(locked, '.git'), 0o000);
+    let res: Result;
+    try {
+      res = lccIn(work, ['-o', report(), locked]);
+    } finally {
+      chmodSync(join(locked, '.git'), 0o755);
+    }
+    expect(res.stderr).toBe(`lcc: cannot read ${JSON.stringify(join(locked, '.git'))}: permission denied\n`);
+    expect(res.status).toBe(11);
+    expect(readFileSync(report(), 'utf8')).toBe(EXISTING);
+    expect(snapshotTree(locked)).toEqual(before);
   });
 });
 

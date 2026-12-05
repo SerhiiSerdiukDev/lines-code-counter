@@ -41,6 +41,6 @@
 | [T31](./t31-report-write-mode-and-temp-safety.md) | Keep a replaced report's permissions, create new ones private, and make the temp-file write safe | infra | Serhii Serdiuk | M | — | done | COMMIT |
 | [T32](./t32-empty-report-and-chartjs-licence.md) | Explain an empty report instead of drawing blank charts, and carry Chart.js's full licence | ui | Serhii Serdiuk | S | T24 | done | COMMIT |
 | [T33](./t33-browser-suite-and-chart-accessibility.md) | Make the browser suite order-independent, cover the missing switch paths and give the charts accessible labels | tests | Serhii Serdiuk | M | T25, T32 | done | COMMIT |
-| [T34](./t34-end-to-end-stops-and-traceability.md) | Run every US-08 stop on the built CLI with the read-only check, and close the AC-07 and git-minimum documentation gaps | tests | Serhii Serdiuk | M | T29, T31 | todo | — |
+| [T34](./t34-end-to-end-stops-and-traceability.md) | Run every US-08 stop on the built CLI with the read-only check, and close the AC-07 and git-minimum documentation gaps | tests | Serhii Serdiuk | M | T29, T31 | done | COMMIT |
 
 **Total:** 34 tasks (T23–T34 are review follow-ups from `_review/review-2026-12-05.md`), ~26 person-days (S = ½ day, M = L = 1 day; every task ≤ 1 day).

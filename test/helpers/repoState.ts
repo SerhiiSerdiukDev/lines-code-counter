@@ -51,3 +51,25 @@ export function snapshotRepoState(dir: string): RepoState {
     files: Object.fromEntries(workPaths.map((p) => [p, hash(join(dir, p))])),
   };
 }
+
+/**
+ * Every file and folder under `dir` (`.git` included) with its mode and, for files, its content
+ * hash: for targets that are not a normal clone (bare, empty, shallow, partial, plain folders).
+ */
+export function snapshotTree(dir: string): string[] {
+  const out: string[] = [];
+  const visit = (at: string): void => {
+    for (const entry of readdirSync(at, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const full = join(at, entry.name);
+      const st = statSync(full);
+      if (entry.isDirectory()) {
+        out.push(`${relative(dir, full)}/ ${st.mode.toString(8)}`);
+        visit(full);
+      } else {
+        out.push(`${relative(dir, full)} ${st.mode.toString(8)} ${hash(full)}`);
+      }
+    }
+  };
+  visit(dir);
+  return out;
+}

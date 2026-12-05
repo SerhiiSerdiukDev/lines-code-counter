@@ -4,7 +4,7 @@ title: "Prove the run is safe: repository unchanged on every path, existing repo
 layer: "tests"
 deps: ["T19"]
 blocks: []
-acs: ["AC-01", "AC-02b", "AC-16b", "AC-19", "AC-21"]
+acs: ["AC-01", "AC-02b", "AC-07", "AC-16b", "AC-19", "AC-21"]
 files_hint: ["test/integration/safety/", "test/helpers/repoState.ts"]
 owner: "Serhii Serdiuk"
 estimate: "M"

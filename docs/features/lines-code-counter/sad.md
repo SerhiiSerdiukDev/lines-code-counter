@@ -36,7 +36,7 @@ target_surfaces: [cli, web-frontend]
 
 **Technical.**
 - TypeScript (`strict`, ESM, `nodenext`) on Node.js 24 LTS, npm ([repo ADR-0001](../../adr/0001-use-typescript-on-node-24.md)). CLI arguments are parsed with the built-in `node:util` `parseArgs`, with no CLI framework.
-- The system `git` binary must be on PATH. The tool never bundles or re-implements git. The minimum git version is fixed when the git adapter's flags are chosen, and the preflight checks it. Development currently runs on git 2.54.
+- The system `git` binary must be on PATH. The tool never bundles or re-implements git. The minimum git version is **2.45.0**, set by the newest flag the git adapter relies on: `--no-lazy-fetch` (2.45.0), which keeps a run from fetching anything (also `--attr-source`, 2.41.0, and `--diff-merges`, 2.31.0). The preflight checks it (`GIT_TOO_OLD`). Development currently runs on git 2.54.
 - There is no datastore and no migrations. History is read only through the `git` CLI, and the only write is the report file ([repo ADR-0003](../../adr/0003-read-git-via-system-cli-no-datastore.md)).
 - The report is one offline `.html` file with Chart.js (the only chart library) inlined as UMD from `node_modules` at render time. It uses vanilla CSS in one `<style>` block, embeds its data as `<script type="application/json">`, and has no report build step ([repo ADR-0004](../../adr/0004-emit-one-self-contained-html-with-inlined-chartjs.md)).
 - The code is a pipeline `cli → git → analysis → report` with a pure `analysis` core and a single composition root, `src/cli/main.ts` ([repo ADR-0002](../../adr/0002-structure-as-pipeline-with-ports-and-adapters.md)).

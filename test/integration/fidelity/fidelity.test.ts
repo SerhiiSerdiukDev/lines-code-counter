@@ -11,6 +11,7 @@ import { selectSamplePoints } from '../../../src/analysis/samplePoints.js';
 import { DEFAULT_NOISE_PATTERNS } from '../../../src/config/ignorePatterns.js';
 import { cliEntry } from '../../helpers/buildCli.js';
 import { buildFidelityRepo, FIDELITY_CONFIG, removeDir, writeHostileConfig } from '../../helpers/fixtures.js';
+import { snapshotRepoState, type RepoState } from '../../helpers/repoState.js';
 import type { TempRepo } from '../../helpers/tempRepo.js';
 
 interface View {
@@ -90,6 +91,7 @@ describe('figure fidelity (QG-1, ADR-0002, ADR-0003)', () => {
   let work: string;
   let configPath: string;
   let baseline: string;
+  let stateBefore: RepoState;
 
   const lcc = (out: string, extra: string[] = [], env: NodeJS.ProcessEnv = process.env) => {
     const res = spawnSync(process.execPath, [cliEntry, '-c', configPath, '-o', join(work, out), ...extra, repo.dir], {
@@ -107,6 +109,7 @@ describe('figure fidelity (QG-1, ADR-0002, ADR-0003)', () => {
     work = realpathSync(mkdtempSync(join(tmpdir(), 'lcc-fidelity-')));
     configPath = join(work, 'lcc.json');
     writeFileSync(configPath, JSON.stringify(FIDELITY_CONFIG));
+    stateBefore = snapshotRepoState(repo.dir);
     baseline = lcc('baseline.html');
   });
   afterAll(() => {
@@ -152,6 +155,8 @@ describe('figure fidelity (QG-1, ADR-0002, ADR-0003)', () => {
     expect(series.map((s) => s.key).sort()).toEqual(['a@example.test', 'b@example.test']);
     expect(series.find((s) => s.key === 'b@example.test')?.label).toBe('Other User');
     expect(baseline).not.toContain('c@example.test</td>');
+    // The alias run leaves the repository exactly as it was (AC-21).
+    expect(snapshotRepoState(repo.dir)).toEqual(stateBefore);
   });
 
   it('lists the alias override of the repository mailmap (AC-15b)', () => {
