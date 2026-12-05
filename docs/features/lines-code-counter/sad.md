@@ -254,6 +254,285 @@ sequenceDiagram
     Browser->>Browser: view switcher selects the precomputed view and redraws
 ```
 
+**Per-story flows (sequences stage).** One flow per spec §4 user story, in §4 order, so every §5 AC is covered (coverage table below). Participants use the generic runtime vocabulary. In the CLI flows, `<client>` is the team lead at the terminal, `<service>` is the `lcc` CLI container, `<external-system>` is the `git` CLI reading the analysed repository, and `<data-store>` is the local filesystem (the configuration file and the output folder). In the report flows, `<user>` is the team lead and `<ui>` is the report open in the browser. All flows are synchronous, in-process calls, so none of them needs an idempotency key, retries or a dead-letter path.
+
+### US-01 — Generate the composition report
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as #lt;client#gt;
+    participant S as #lt;service#gt;
+    participant G as #lt;external-system#gt;
+    participant D as #lt;data-store#gt;
+
+    Note over C,D: Precondition: a complete local clone, every preflight check passed (US-08 flow)
+    C->>S: run against a clone folder, a subfolder of it or a linked working copy
+    S->>G: resolve the repository root and the checked-out commit
+    G-->>S: repository root and commit
+    S->>G: read committed history, trees and blame, read-only with isolated settings
+    G-->>S: line counts per sample point and author identities
+    S->>S: build tables and chart views, assert equal totals at every point
+    alt analysis and rendering succeed
+        S->>D: check whether a report already exists at the target
+        D-->>S: exists or not
+        S->>D: write the complete report to a temporary file beside the target
+        S->>D: rename the temporary file over the target
+        Note over S,D: persists report file, the only write, outside the analysed repository
+        D-->>S: written
+        S-->>C: report path, and that an existing file was replaced when one was there
+    else a git command fails or the totals do not match
+        S->>D: remove the temporary file if one was created
+        S-->>C: one error line, any existing report left exactly as it was
+    end
+    Note over C,D: Postcondition: the report names the analysed root and commit, and the repository's branches, files, uncommitted changes and configuration are unchanged
+```
+
+### US-02 — Build the current composition tables
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as #lt;client#gt;
+    participant S as #lt;service#gt;
+    participant G as #lt;external-system#gt;
+
+    Note over S,G: Precondition: root and checked-out commit resolved, counted-entry filter built (US-03 flow)
+    S->>G: list the tree at the checked-out commit
+    G-->>S: entries with paths and modes
+    S->>S: keep counted regular files only
+    S->>G: blame each counted file at that commit with bounded concurrency
+    G-->>S: commit to line count per file
+    S->>S: classify file type by the last dot, lower-cased, else no extension
+    S->>S: resolve each commit to its author (US-06 flow)
+    S->>S: sum lines per file type and per author, compute shares, order largest first
+    alt file-type, author and overall totals differ
+        S-->>C: internal error, no report written
+    else totals equal
+        S->>S: render both tables with name and email per author, plus the commit and its date
+    end
+    Note over C,S: Postcondition: the tables live in the report model until the atomic write of the US-01 flow
+```
+
+### US-03 — Keep noise out of the numbers
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as #lt;client#gt;
+    participant S as #lt;service#gt;
+    participant G as #lt;external-system#gt;
+
+    Note over C,S: Precondition: every pattern already passed validation in preflight (US-08 flow)
+    C->>S: run with optional extra ignore patterns, on the command line or in the configuration file
+    S->>S: merge default noise, configuration-file and command-line patterns into one case-sensitive matcher
+    loop each sample point
+        S->>G: list tree entries and the binary set for new or changed files, attributes pinned to that commit
+        G-->>S: entries and binary set
+        S->>G: probe small blobs for the large-file pointer header
+        G-->>S: pointer files
+        S->>S: drop matched paths, binary files, pointer files, symlinks and submodules
+    end
+    S->>S: record the patterns in effect and the number of files excluded as binary
+    Note over C,S: Postcondition: no noise file adds lines to any table or chart, and the report lists the patterns in effect, the team lead's own included, plus the binary count
+```
+
+### US-04 — Compute composition over time
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as #lt;client#gt;
+    participant S as #lt;service#gt;
+    participant G as #lt;external-system#gt;
+
+    Note over S,G: Precondition: complete history available locally, counted-entry filter built
+    S->>G: list first-parent commits from the checked-out commit with commit dates
+    G-->>S: timeline
+    S->>S: pick one sample point per UTC month, from the first commit's month to the checked-out commit's month
+    opt a month with no commit on the analysed history
+        S->>S: reuse the last earlier commit as that month's sample point, so the timeline has no gap
+    end
+    loop each sample point, oldest to newest
+        S->>G: list paths touched since the previous point, merges diffed against their first parent
+        G-->>S: touched set
+        S->>G: blame only new or touched counted paths
+        G-->>S: commit to line count per path
+        S->>S: carry over untouched paths, aggregate, assert equal totals
+        S-->>C: progress line at least every 10 s
+    end
+    S->>S: build monthly views, and yearly views from each year's December or latest point, never a sum
+    S->>S: mark a last year that ends before December as incomplete
+    S->>S: keep the ten largest series at the latest point and group the rest into others
+    Note over C,S: Postcondition: four precomputed views (monthly or yearly, file type or author) in the report model, totals equal at every point
+```
+
+### US-04 — Read the line chart
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as #lt;user#gt;
+    participant UI as #lt;ui#gt;
+
+    Note over U,UI: Precondition: the report file is written and opened offline
+    U->>UI: open the line chart
+    UI-->>U: monthly by file type, one point per month up to the checked-out commit's month
+    U->>UI: switch to yearly
+    UI->>UI: select the precomputed yearly view, nothing recomputed
+    UI-->>U: one point per year, the last year marked incomplete when it ends before December
+    U->>UI: switch the series to authors
+    UI->>UI: select the precomputed author view
+    UI-->>U: the ten largest authors, plus others when there are more than ten
+    Note over U,UI: Postcondition: switching changes only the view, the report file is unchanged
+```
+
+### US-05 — Read the stacked-column chart
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as #lt;user#gt;
+    participant UI as #lt;ui#gt;
+
+    Note over U,UI: Precondition: the report file is written and opened offline
+    U->>UI: open the stacked-column chart
+    UI-->>U: one column per month stacked by file type, column height equal to total surviving lines
+    U->>UI: switch to yearly or to authors
+    UI->>UI: select the same precomputed view the line chart uses
+    UI-->>U: redrawn columns, ten largest plus others, the incomplete last year marked
+    Note over U,UI: Postcondition: both charts show the same figures for the same view
+```
+
+### US-06 — Merge one person's aliases
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as #lt;service#gt;
+    participant G as #lt;external-system#gt;
+
+    Note over S,G: Precondition: the alias list was read and found conflict-free in preflight (US-08 flow)
+    S->>G: one log pass over every reachable commit, mailmap pinned to the checked-out commit
+    G-->>S: per commit, the raw author address and the mailmap-applied identity
+    S->>S: apply the alias list on top of the mailmap
+    alt alias list and mailmap assign one address to different people
+        S->>S: the alias list wins, record the override for the report
+    else only the repository mailmap merges the addresses
+        S->>S: one author, with nothing configured by the team lead
+    else only the alias list merges the addresses
+        S->>S: one author, under the name the alias list gives
+    end
+    S->>S: key each author by lower-cased email, attribute blamed lines through their commit
+    Note over S,G: Postcondition: one row and one series per person, overrides listed in the report, analysed repository unchanged
+```
+
+### US-07 — Read the numbers as composition
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as #lt;user#gt;
+    participant UI as #lt;ui#gt;
+
+    Note over U,UI: Precondition: the report is opened in a browser with no network
+    UI->>UI: apply the content security policy, block every external or injected resource
+    UI-->>U: first screen with the internal-use notice about names and email addresses
+    U->>UI: read the file-type and author tables
+    UI-->>U: rows largest first with counts, shares, author name and email, the commit and its date
+    U->>UI: read the author table and the author charts
+    UI-->>U: framing beside each, a line counts for its last changer, figures describe composition, not productivity
+    opt repository text contains markup or script
+        UI-->>U: shown as plain text exactly as written, nothing runs
+    end
+    Note over U,UI: Postcondition: nothing outside the report file was loaded
+```
+
+### US-08 — Stop clearly when the input can't be analysed
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as #lt;client#gt;
+    participant S as #lt;service#gt;
+    participant G as #lt;external-system#gt;
+    participant D as #lt;data-store#gt;
+
+    Note over C,D: Precondition: none, preflight runs before any history is read, cheapest check first
+    C->>S: run with clone path, options, optional configuration file and patterns
+    alt configuration file missing, unreadable or not understood
+        S->>D: read the configuration file
+        D-->>S: not found, not permitted or invalid
+        S-->>C: stop, name the file and what is wrong
+    else ignore pattern invalid or starting with an exclamation mark
+        S-->>C: stop, name the pattern and why
+    else alias list maps one address to two people
+        S-->>C: stop, name the address and both people
+    else version-control tool missing, unreachable or too old
+        S->>G: probe availability and version
+        G-->>S: not found or too old
+        S-->>C: stop, the tool must be installed and reachable
+    else folder is not a clone, has no commits or is bare
+        S->>G: probe the folder
+        G-->>S: not a clone, empty or bare
+        S-->>C: stop, not an analysable clone and why
+    else clone is shallow or partial
+        S->>G: probe history and content completeness
+        G-->>S: shallow or partial
+        S-->>C: stop, the full history and contents are needed locally, and how to complete the clone
+    else clone not readable with the team lead's own permissions
+        S-->>C: stop, name the location that could not be read
+    else output location inside the analysed repository
+        S-->>C: stop, it never writes into the repository, ask for a location outside it
+    else output location not writable
+        S->>D: probe the output folder
+        D-->>S: not permitted
+        S-->>C: stop, name the location that could not be written
+    else every check passes
+        S->>S: continue with the US-01 flow
+    end
+    Note over C,D: Postcondition on every stop: one error line, a mapped exit code, no report written, existing report and analysed repository untouched
+```
+
+**AC coverage (sequences stage).**
+
+| AC | Shown in |
+|---|---|
+| AC-01 | US-01 flow (path printed), US-07 flow (offline open under the content security policy) |
+| AC-02 | US-01 flow, success branch (existing file replaced and reported) |
+| AC-02b | US-01 flow, failure branch |
+| AC-02c | US-08 flow, output-inside-repository branch |
+| AC-03 | US-02 flow (tables built), US-07 flow (tables read) |
+| AC-03b | US-02 flow, file-type classification step |
+| AC-04 | US-02 flow totals branch, US-04 compute flow (every sample point) |
+| AC-05 | US-03 flow |
+| AC-06 | US-03 flow (team lead's patterns merged and listed) |
+| AC-07 | US-08 flow, ignore-pattern branch |
+| AC-08 | US-04 compute flow (month range), US-04 line-chart flow (switches) |
+| AC-09 | US-04 compute flow (yearly from December), US-04 line-chart flow |
+| AC-09b | US-04 compute flow (incomplete last year), US-04 line-chart flow |
+| AC-10 | US-04 compute flow, month-with-no-commit option |
+| AC-11 | US-04 compute flow (top ten plus others), US-04 line-chart and US-05 flows |
+| AC-12 | US-05 flow |
+| AC-13 | US-06 flow, mailmap-only branch |
+| AC-14 | US-06 flow, alias-list-only branch |
+| AC-15 | US-08 flow, alias-conflict branch |
+| AC-15b | US-06 flow, override branch |
+| AC-16 | US-07 flow (notice and framing) |
+| AC-16b | US-07 flow, markup-or-script option |
+| AC-17 | US-08 flow, not-an-analysable-clone branch |
+| AC-17b | US-01 flow (subfolder or linked working copy resolved to the root) |
+| AC-18 | US-08 flow, shallow-or-partial branch |
+| AC-19 | US-08 flow, read and write permission branches. The «never asks for, stores or uses other credentials» part is non-runtime: the tool has no sign-in or credential path at all (§8 Authentication) |
+| AC-20 | US-08 flow, version-control-tool branch |
+| AC-21 | US-01 flow postcondition. Enforced by the isolated, read-only git environment (§8 Git process isolation) |
+| AC-22 | US-08 flow, configuration-file branch |
+
+**Flags from the sequences stage (for `design` to reconcile, no ADR needed):**
+- The three seed flows above use the §5 container names (`lcc CLI`, `git CLI`, `Report`). The per-story flows map them to the generic vocabulary as stated above. Both describe the same runtime.
+- `<data-store>` stands for the local filesystem, which §5 shows as two things: the configuration file container and the output folder the report is written to. There is no database. The only persist step in any flow is the report file (US-01), so no flow implies a schema, an entity or an index.
+- The report flows have no `<service>` behind `<ui>`. The report is static, and its views are precomputed (ADR-0006), so there is nothing to call at viewing time.
+
 ## 7. Deployment view
 
 `lcc` runs as one short-lived Node 24 process on the team lead's own machine, started from a terminal. It has no server, no replicas and no scheduler. The package is `private`, so it is installed from source: clone the tool, `npm ci`, `npm run build`, then run the `lcc` bin, for example through `npm link`. Its runtime dependencies are `chart.js`, whose UMD file is read at render time (repo ADR-0004), and `ignore` (ADR-0004). The machine needs `git` on PATH. The process spawns up to *jobs* `git` child processes at a time for blame; the default is the number of available CPUs (§8). It writes exactly one file the team lead sees, the report, outside the analysed repository; besides that it creates only an empty temporary folder in the system temporary directory, removed at the end of the run (§8).
