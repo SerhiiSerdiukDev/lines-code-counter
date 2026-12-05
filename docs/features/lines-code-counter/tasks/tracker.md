@@ -20,7 +20,7 @@
 | [T10](./t10-git-runner-and-repository-probes.md) | Build the isolated git process runner and the preflight probes for git and the repository | infra | Serhii Serdiuk | L | T1 | done | COMMIT |
 | [T11](./t11-git-history-queries.md) | Read the first-parent timeline, the mailmap-pinned identity pass and the touched paths per interval | infra | Serhii Serdiuk | M | T10 | done | COMMIT |
 | [T12](./t12-git-snapshot-and-blame.md) | List tree entries, detect binary and LFS-pointer files, and stream blame into commit-to-line counts | infra | Serhii Serdiuk | M | T10 | done | COMMIT |
-| [T13](./t13-pipeline-ports-and-preflight.md) | Declare the pipeline ports and run the fail-closed preflight in the fixed order | app | Serhii Serdiuk | M | T2, T3, T4 | todo | — |
+| [T13](./t13-pipeline-ports-and-preflight.md) | Declare the pipeline ports and run the fail-closed preflight in the fixed order | app | Serhii Serdiuk | M | T2, T3, T4 | done | COMMIT |
 | [T14](./t14-pipeline-incremental-walk.md) | Walk the sample points with incremental re-blame, emit progress and assemble the ReportModel | app | Serhii Serdiuk | L | T5, T6, T9, T13 | todo | — |
 | [T15](./t15-report-shell-escaping-and-notices.md) | Render the report shell: escaping, the embedded JSON block, the content security policy, the header and the notices | ui | Serhii Serdiuk | M | T9 | todo | — |
 | [T16](./t16-report-tables-and-run-settings.md) | Render the composition tables, the ignore patterns in effect, the binary count and the alias overrides | ui | Serhii Serdiuk | S | T15 | todo | — |

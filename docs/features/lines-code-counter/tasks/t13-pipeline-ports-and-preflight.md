@@ -9,8 +9,8 @@ files_hint: ["src/pipeline/ports.ts", "src/pipeline/preflight.ts", "test/unit/pi
 owner: "Serhii Serdiuk"
 estimate: "M"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 <!-- Self-contained task. Every inlined chunk ends with a provenance signature
 `<file> §<section>, <identifier>, verbatim|abridged`. An inline is a snapshot taken at breakdown

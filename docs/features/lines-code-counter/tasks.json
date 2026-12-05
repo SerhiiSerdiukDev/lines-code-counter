@@ -283,7 +283,7 @@
         "test/unit/pipeline/preflight.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t13-pipeline-ports-and-preflight.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T14",
