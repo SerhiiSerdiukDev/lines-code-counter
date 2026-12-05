@@ -36,15 +36,24 @@ export interface AnalysisResult {
 
 const HEARTBEAT_MS = 1_000;
 
-/** Runs `fn` over `items` with at most `limit` in flight; results keep the input order. */
+/**
+ * Runs `fn` over `items` with at most `limit` in flight; results keep the input order. After the
+ * first failure no worker takes another item (review F-13).
+ */
 async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length);
   let next = 0;
+  let failed = false;
   const worker = async (): Promise<void> => {
-    while (next < items.length) {
+    while (next < items.length && !failed) {
       const i = next;
       next += 1;
-      results[i] = await fn(items[i] as T);
+      try {
+        results[i] = await fn(items[i] as T);
+      } catch (err) {
+        failed = true;
+        throw err;
+      }
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
@@ -74,7 +83,11 @@ const isAttributesFile = (path: RelPath): boolean => path === '.gitattributes' |
 export async function runAnalysis(pre: PreflightResult, git: GitPort, settings: RunSettings): Promise<AnalysisResult> {
   const { repo } = pre;
   const { clock } = settings;
-  const progress = createProgress(clock, settings.progress);
+  // No progress line once the run has ended, even from a blame still in flight (review F-13).
+  let open = true;
+  const progress = createProgress(clock, (event) => {
+    if (open) settings.progress(event);
+  });
   const heartbeat = setInterval(() => progress.heartbeat(), HEARTBEAT_MS);
   heartbeat.unref();
   const timings: PhaseTiming[] = [];
@@ -199,6 +212,7 @@ export async function runAnalysis(pre: PreflightResult, git: GitPort, settings: 
     };
     return { model, timings };
   } finally {
+    open = false;
     clearInterval(heartbeat);
   }
 }

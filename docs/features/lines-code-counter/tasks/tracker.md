@@ -37,7 +37,7 @@
 | [T27](./t27-git-spawn-errors-and-subcommand.md) | Map a git that cannot be started to GIT_MISSING and name the right subcommand in GIT_FAILED | infra | Serhii Serdiuk | S | — | done | COMMIT |
 | [T28](./t28-pin-attributes-and-ignore-revs.md) | Shut out personal and system git attributes, and read blame's ignore-revs list from committed history only | infra | Serhii Serdiuk | M | T27 | done | COMMIT |
 | [T29](./t29-repository-probe-error-classes.md) | Tell an unreadable repository and dubious ownership apart from "not a git repository" | infra | Serhii Serdiuk | S | T28 | done | COMMIT |
-| [T30](./t30-stop-blaming-after-a-failure.md) | Stop taking blame work and reporting progress once one blame has failed | app | Serhii Serdiuk | S | T28 | todo | — |
+| [T30](./t30-stop-blaming-after-a-failure.md) | Stop taking blame work and reporting progress once one blame has failed | app | Serhii Serdiuk | S | T28 | done | COMMIT |
 | [T31](./t31-report-write-mode-and-temp-safety.md) | Keep a replaced report's permissions, create new ones private, and make the temp-file write safe | infra | Serhii Serdiuk | M | — | todo | — |
 | [T32](./t32-empty-report-and-chartjs-licence.md) | Explain an empty report instead of drawing blank charts, and carry Chart.js's full licence | ui | Serhii Serdiuk | S | T24 | todo | — |
 | [T33](./t33-browser-suite-and-chart-accessibility.md) | Make the browser suite order-independent, cover the missing switch paths and give the charts accessible labels | tests | Serhii Serdiuk | M | T25, T32 | todo | — |

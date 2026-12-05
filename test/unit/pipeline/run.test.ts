@@ -135,6 +135,36 @@ describe('pipeline/run — runAnalysis (ADR-0002)', () => {
     expect((err as AppError).message).toMatch(/^git blame failed at 2024-02 \(222222222222\) for "(a|new)\.ts": fatal: bad object$/);
   });
 
+  it('starts no new blame and reports no progress once a blame has failed (review F-13)', async () => {
+    const files = Array.from({ length: 20 }, (_, i) => e(`f${String(i).padStart(2, '0')}.ts`, `b${i}`));
+    const started: string[] = [];
+    const { git } = fakeGit({
+      readTimeline: () => Promise.resolve([{ sha: C1, committerDateUtc: '2024-01-05T00:00:00Z' }]),
+      listTree: () => Promise.resolve(files),
+      blameCounts: async (_root, _sha, path) => {
+        started.push(path);
+        if (path === 'f00.ts') throw new GitFailedError('blame', 'fatal: bad object');
+        await new Promise((r) => setTimeout(r, 5));
+        return new Map([[C1, 1]]);
+      },
+    });
+    let t = 0;
+    let failed = false;
+    const late: unknown[] = [];
+    const run = runAnalysis(PRE, git, {
+      jobs: 2,
+      clock: { now: () => (t += 60_000) },
+      progress: (event) => {
+        if (failed) late.push(event);
+      },
+    });
+    await expect(run).rejects.toThrow(/^git blame failed/);
+    failed = true;
+    await new Promise((r) => setTimeout(r, 50));
+    expect(started).toEqual(['f00.ts', 'f01.ts']);
+    expect(late).toEqual([]);
+  });
+
   it('names the checked-out commit when the history or identity pass fails (review F-15)', async () => {
     for (const over of [
       { readTimeline: () => Promise.reject(new GitFailedError('log', 'fatal: bad object')) },
