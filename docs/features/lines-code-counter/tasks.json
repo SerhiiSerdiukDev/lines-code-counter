@@ -711,7 +711,7 @@
         "docs/features/lines-code-counter/adr/0001-*.md"
       ],
       "file": "docs/features/lines-code-counter/tasks/t32-empty-report-and-chartjs-licence.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T33",

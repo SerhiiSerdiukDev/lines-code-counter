@@ -8,7 +8,7 @@ import { renderPage } from './page.js';
 import { renderCompositionTables, renderSettings } from './tables.js';
 
 export function renderReport(model: ReportModel): string {
-  const charts = renderCharts();
+  const charts = renderCharts(model.data.views.monthlyFileType.totals.some((t) => t > 0));
   return renderPage({
     title: basename(model.repoRoot),
     header: renderHeader({ repoRoot: model.repoRoot, headSha: model.head.sha, headDateUtc: model.head.committerDateUtc }),

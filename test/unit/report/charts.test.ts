@@ -18,6 +18,15 @@ describe('report/charts — chartJsSource', () => {
     expect(src).not.toContain('sourceMappingURL');
     expect(src).not.toMatch(/<\/script/i);
   });
+
+  it('carries the full MIT notices of Chart.js and @kurkle/color (review F-23)', () => {
+    const src = chartJsSource();
+    const notices = [...src.matchAll(/\/\*![\s\S]*?\*\//g)].map((m) => m[0]);
+    const licences = notices.filter((n) => n.includes('Permission is hereby granted, free of charge'));
+    expect(licences).toHaveLength(2);
+    expect(licences.some((n) => n.includes('Chart.js Contributors'))).toBe(true);
+    expect(licences.some((n) => /Copyright \(c\) \d{4}(-\d{4})? Jukka Kurkela/.test(n))).toBe(true);
+  });
 });
 
 describe('report/charts — renderCharts (AC-08, AC-12)', () => {

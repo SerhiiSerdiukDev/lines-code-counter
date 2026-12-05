@@ -39,7 +39,7 @@
 | [T29](./t29-repository-probe-error-classes.md) | Tell an unreadable repository and dubious ownership apart from "not a git repository" | infra | Serhii Serdiuk | S | T28 | done | COMMIT |
 | [T30](./t30-stop-blaming-after-a-failure.md) | Stop taking blame work and reporting progress once one blame has failed | app | Serhii Serdiuk | S | T28 | done | COMMIT |
 | [T31](./t31-report-write-mode-and-temp-safety.md) | Keep a replaced report's permissions, create new ones private, and make the temp-file write safe | infra | Serhii Serdiuk | M | — | done | COMMIT |
-| [T32](./t32-empty-report-and-chartjs-licence.md) | Explain an empty report instead of drawing blank charts, and carry Chart.js's full licence | ui | Serhii Serdiuk | S | T24 | todo | — |
+| [T32](./t32-empty-report-and-chartjs-licence.md) | Explain an empty report instead of drawing blank charts, and carry Chart.js's full licence | ui | Serhii Serdiuk | S | T24 | done | COMMIT |
 | [T33](./t33-browser-suite-and-chart-accessibility.md) | Make the browser suite order-independent, cover the missing switch paths and give the charts accessible labels | tests | Serhii Serdiuk | M | T25, T32 | todo | — |
 | [T34](./t34-end-to-end-stops-and-traceability.md) | Run every US-08 stop on the built CLI with the read-only check, and close the AC-07 and git-minimum documentation gaps | tests | Serhii Serdiuk | M | T29, T31 | todo | — |
 

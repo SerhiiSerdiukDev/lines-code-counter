@@ -70,3 +70,40 @@ describe('report/render — renderReport', () => {
     expect(renderReport(model)).toBe(html);
   });
 });
+
+describe('report/render — a history with no counted lines (review F-18)', () => {
+  const empty: Composition = { byFileType: new Map(), byAuthor: new Map(), total: 0 };
+  const authors = new Map<string, { name: string; email: string }>();
+  const model: ReportModel = {
+    repoRoot: '/home/test-user/code/assets-only',
+    head: { sha: 'e'.repeat(40), committerDateUtc: '2024-02-01T00:00:00Z' },
+    tables: buildTables(empty, authors),
+    data: { schemaVersion: 1, views: buildViews([{ month: '2024-01', composition: empty }, { month: '2024-02', composition: empty }], authors) },
+    patterns: [{ pattern: '*.png', source: 'default' }],
+    binaryExcluded: 2,
+    invalidNamesSkipped: 0,
+    overrides: [],
+  };
+  const html = renderReport(model);
+
+  it('explains the empty report instead of drawing blank charts', () => {
+    expect(html).toContain(
+      '<section id="no-data">\n<h2>Over time</h2>\n<p>No counted lines anywhere in the analysed history: every file is ignored, binary or skipped; see the ignore patterns in effect below.</p>\n</section>',
+    );
+    expect(html).not.toContain('<canvas');
+    expect(html).not.toContain('id="line-chart"');
+  });
+
+  it('inlines no script besides the data block, and the policy allows none', () => {
+    expect(html.match(/<script/g)).toHaveLength(1);
+    expect(html).toContain("script-src 'none'");
+  });
+});
+
+describe('report/render — without JavaScript (review F-18)', () => {
+  it('says the charts need JavaScript and the tables hold the figures', () => {
+    expect(renderReport(syntheticModel())).toContain(
+      '<noscript><p class="notice">The charts need JavaScript. The tables above show the composition at the checked-out commit.</p></noscript>',
+    );
+  });
+});
