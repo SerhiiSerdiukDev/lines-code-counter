@@ -20,10 +20,10 @@ A team lead runs one local command against a GitHub repository and opens one off
 | # | Step | Source | Size | Status |
 |---|---|---|:---:|---|
 | 1 | Skeleton — the project builds, boots, and runs an empty test suite and lint in CI ([`_scaffold`](./features/_scaffold/)) | `architecture-map.md` §Stack | S | spec'd |
-| 2 | Current-state snapshot — `lcc <repo>` writes one HTML report with blame-attributed line tables by file type and by author at HEAD, with default noise exclusions and user ignore patterns applied ([`lines-code-counter`](./features/lines-code-counter/)) | `idea-brief.md` §2. Problem + §5. Out of scope (Noise files) | M | spec'd |
-| 3 | History + line chart — monthly sample points on first-parent history, blamed at each, plotted as a line chart with a monthly / yearly switch ([`lines-code-counter`](./features/lines-code-counter/)) | `idea-brief.md` §7. Recommendation | M | spec'd |
-| 4 | Stacked-column chart — the same time series rendered as stacked columns, monthly / yearly ([`lines-code-counter`](./features/lines-code-counter/)) | `idea-brief.md` §2. Problem | S | spec'd |
-| 5 | Author aliases — one person's several names / emails collapse into one author row (git's native `.mailmap` plus an optional alias list in the config) ([`lines-code-counter`](./features/lines-code-counter/)) | `idea-brief.md` §6. Risks (2) | S | spec'd |
+| 2 | Current-state snapshot — `lcc <repo>` writes one HTML report with blame-attributed line tables by file type and by author at HEAD, with default noise exclusions and user ignore patterns applied ([`lines-code-counter`](./features/lines-code-counter/)) | `idea-brief.md` §2. Problem + §5. Out of scope (Noise files) | M | building |
+| 3 | History + line chart — monthly sample points on first-parent history, blamed at each, plotted as a line chart with a monthly / yearly switch ([`lines-code-counter`](./features/lines-code-counter/)) | `idea-brief.md` §7. Recommendation | M | building |
+| 4 | Stacked-column chart — the same time series rendered as stacked columns, monthly / yearly ([`lines-code-counter`](./features/lines-code-counter/)) | `idea-brief.md` §2. Problem | S | building |
+| 5 | Author aliases — one person's several names / emails collapse into one author row (git's native `.mailmap` plus an optional alias list in the config) ([`lines-code-counter`](./features/lines-code-counter/)) | `idea-brief.md` §6. Risks (2) | S | building |
 | 6 | Scale to the target repo → see [Not yet specified](#not-yet-specified) | `idea-brief.md` §6. Risks (1) | fog | idea |
 
 ## Not yet specified
