@@ -609,7 +609,7 @@
         "test/integration/cli.run.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t27-git-spawn-errors-and-subcommand.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T28",

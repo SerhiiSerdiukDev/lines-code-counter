@@ -135,6 +135,22 @@ describe('pipeline/run — runAnalysis (ADR-0002)', () => {
     expect((err as AppError).message).toMatch(/^git blame failed at 2024-02 \(222222222222\) for "(a|new)\.ts": fatal: bad object$/);
   });
 
+  it('names the checked-out commit when the history or identity pass fails (review F-15)', async () => {
+    for (const over of [
+      { readTimeline: () => Promise.reject(new GitFailedError('log', 'fatal: bad object')) },
+      { readIdentities: () => Promise.reject(new GitFailedError('log', 'fatal: bad object')) },
+    ]) {
+      const { git } = fakeGit(over);
+      let err: unknown;
+      try {
+        await runAnalysis(PRE, git, opts());
+      } catch (x) {
+        err = x;
+      }
+      expect((err as AppError).message).toBe('git log failed at 2024-04 (333333333333): fatal: bad object');
+    }
+  });
+
   it('propagates TOTALS_MISMATCH from the per-point totals check (AC-04)', async () => {
     const { git } = fakeGit({ blameCounts: () => Promise.resolve(new Map([[C1, Number.NaN]])) });
     let err: unknown;

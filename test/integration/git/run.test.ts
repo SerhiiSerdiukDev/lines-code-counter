@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -50,6 +50,24 @@ describe('git/run — runGit and streamGit', () => {
     expect(err.message).toBe('git was not found on PATH; install git and make sure the git command is reachable');
     const err2 = await rejection(streamGit(['--version'], { cwd: repo.dir }, () => undefined));
     expect(err2.code).toBe('GIT_MISSING');
+  });
+
+  it.skipIf(process.getuid?.() === 0)('raises GIT_MISSING when the git on PATH cannot be started (AC-20, review F-04)', async () => {
+    const bin = mkdtempSync(join(tmpdir(), 'lcc-badgit-'));
+    try {
+      writeFileSync(join(bin, 'git'), '#!/bin/sh\nexit 0\n');
+      chmodSync(join(bin, 'git'), 0o644);
+      process.env.PATH = bin;
+      expect((await rejection(runGit(['--version'], { cwd: repo.dir }))).code).toBe('GIT_MISSING');
+      expect((await rejection(streamGit(['--version'], { cwd: repo.dir }, () => undefined))).code).toBe('GIT_MISSING');
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
+    }
+  });
+
+  it('names the subcommand, not a -c value, in GIT_FAILED (review F-15)', async () => {
+    const err = await rejection(runGit(['-c', 'mailmap.blob=deadbeef', '-C', '.', 'log', '--no-such-option'], { cwd: repo.dir }));
+    expect(err.message).toMatch(/^git log failed: /);
   });
 
   it('raises GIT_FAILED with the subcommand and first stderr line', async () => {

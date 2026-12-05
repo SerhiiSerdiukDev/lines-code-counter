@@ -86,13 +86,17 @@ export async function runAnalysis(pre: PreflightResult, git: GitPort, settings: 
   };
 
   try {
+    // The whole-history passes fail "at" the checked-out commit (contracts/cli.md §6, review F-15).
+    const headMonth = repo.headDateUtc.slice(0, 7);
     const points = await timed('reading history', async () => {
       progress.report({ phase: 'reading history', counts: [] });
-      return selectSamplePoints(await git.readTimeline(repo.root, repo.headSha));
+      const timeline = await atPoint(headMonth, repo.headSha, undefined, () => git.readTimeline(repo.root, repo.headSha));
+      return selectSamplePoints(timeline);
     });
     const resolved = await timed('resolving authors', async () => {
       progress.report({ phase: 'resolving authors', counts: [] });
-      return resolveAuthors(await git.readIdentities(repo.root, repo.headSha), pre.aliases);
+      const rows = await atPoint(headMonth, repo.headSha, undefined, () => git.readIdentities(repo.root, repo.headSha));
+      return resolveAuthors(rows, pre.aliases);
     });
     const authorOf = (sha: CommitSha): AuthorKey => {
       const key = resolved.authorOf.get(sha);

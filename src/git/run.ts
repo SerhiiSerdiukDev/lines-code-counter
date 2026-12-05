@@ -61,8 +61,21 @@ function firstLine(stderr: string): string {
   return line.trim().replace(/[\u0000-\u001f\u007f-\u009f]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
-function subcommandOf(args: readonly string[]): string {
-  return args.find((a) => !a.startsWith('-')) ?? 'git';
+/** Spawn failures that mean the `git` on PATH cannot be started at all (AC-20, review F-04). */
+const CANNOT_START = new Set(['ENOENT', 'EACCES', 'ENOTDIR', 'ELOOP']);
+
+function spawnError(err: NodeJS.ErrnoException): Error {
+  return err.code !== undefined && CANNOT_START.has(err.code) ? gitMissing() : err;
+}
+
+/** The git subcommand: the first argument that is neither an option nor the value of `-c`/`-C`. */
+export function subcommandOf(args: readonly string[]): string {
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i] ?? '';
+    if (a === '-c' || a === '-C') i += 1;
+    else if (!a.startsWith('-')) return a;
+  }
+  return 'git';
 }
 
 /**
@@ -88,7 +101,7 @@ export function streamGit(args: readonly string[], opts: GitOptions, onLine: (li
       reject(err);
     };
     child.on('error', (err: NodeJS.ErrnoException) => {
-      fail(err.code === 'ENOENT' ? gitMissing() : err);
+      fail(spawnError(err));
     });
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', (chunk: string) => {
@@ -164,7 +177,7 @@ export function runGitBuffer(args: readonly string[], opts: GitOptions): Promise
     const chunks: Buffer[] = [];
     let stderr = '';
     child.on('error', (err: NodeJS.ErrnoException) => {
-      reject(err.code === 'ENOENT' ? gitMissing() : err);
+      reject(spawnError(err));
     });
     child.stdin.on('error', () => undefined);
     child.stdin.end(opts.input);
