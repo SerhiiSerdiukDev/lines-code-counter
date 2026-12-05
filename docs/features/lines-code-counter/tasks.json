@@ -507,6 +507,262 @@
       ],
       "file": "docs/features/lines-code-counter/tasks/t22-tests-report-in-the-browser.md",
       "status": "done"
+    },
+    {
+      "id": "T23",
+      "title": "Judge binary files at each sample point on their own content, and prove the noise exclusions end to end",
+      "layer": "infra",
+      "deps": [],
+      "acs": [
+        "AC-04",
+        "AC-05",
+        "AC-06"
+      ],
+      "dod": "Binary is judged per changed path against the empty tree at the sample point (type changes included); binary→text and symlink→binary steps match naive blame; a built-CLI noise fixture proves default noise, a NUL-byte .ts, a CLI and a config ignore pattern are excluded from both tables and all four views, each pattern is listed with its source and the binary count is shown.",
+      "files_hint": [
+        "src/git/binary.ts",
+        "src/pipeline/run.ts",
+        "src/cli/main.ts",
+        "test/integration/git/snapshot.test.ts",
+        "test/integration/noise/",
+        "test/helpers/fixtures.ts",
+        "test/integration/fidelity/fidelity.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t23-fix-binary-judgement-per-path.md",
+      "status": "todo"
+    },
+    {
+      "id": "T24",
+      "title": "Exclude and count paths whose names are not valid UTF-8, and show the count in the report",
+      "layer": "infra",
+      "deps": [
+        "T23"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-05"
+      ],
+      "dod": "Records are decoded strictly; a non-UTF-8 path never reaches blame, is excluded from counting and the report says \"N files skipped: their names are not valid UTF-8\" beside the binary count; spec AC-05 and contracts/cli.md §9.4 name the notice; a Latin-1 file-name fixture runs end to end with exit 0.",
+      "files_hint": [
+        "src/git/run.ts",
+        "src/git/tree.ts",
+        "src/git/touched.ts",
+        "src/git/binary.ts",
+        "src/pipeline/run.ts",
+        "src/pipeline/ports.ts",
+        "src/analysis/reportModel.ts",
+        "src/report/tables.ts",
+        "docs/features/lines-code-counter/spec.md",
+        "docs/features/lines-code-counter/contracts/cli.md"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t24-skip-non-utf8-paths.md",
+      "status": "todo"
+    },
+    {
+      "id": "T25",
+      "title": "Fill the chart series with current authors first and departed authors by peak, and keep series labels distinct",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-11"
+      ],
+      "dod": "Series slots go to keys present at the latest period (by value there), then departed keys by peak value, «Others» only when keys remain; duplicate labels or a real \"Others\" show \"Name <email>\"; spec AC-11 and cli.md D5 state the rule; unit tests cover ≤10 current+departed, >10 current, a peak tie and duplicate labels.",
+      "files_hint": [
+        "src/analysis/views.ts",
+        "test/unit/analysis/views.test.ts",
+        "docs/features/lines-code-counter/spec.md",
+        "docs/features/lines-code-counter/contracts/cli.md"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t25-author-series-selection-and-labels.md",
+      "status": "todo"
+    },
+    {
+      "id": "T26",
+      "title": "Record an alias override only when the alias list and the mailmap name different people",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-15b"
+      ],
+      "dod": "An override row appears only when the mailmap target belongs to a different alias entry (or none); a unit test where both sources agree shows no override.",
+      "files_hint": [
+        "src/analysis/identity.ts",
+        "test/unit/analysis/identity.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t26-alias-override-only-on-disagreement.md",
+      "status": "todo"
+    },
+    {
+      "id": "T27",
+      "title": "Map a git that cannot be started to GIT_MISSING and name the right subcommand in GIT_FAILED",
+      "layer": "infra",
+      "deps": [],
+      "acs": [
+        "AC-20"
+      ],
+      "dod": "EACCES/ENOTDIR/ELOOP on spawn → GIT_MISSING (exit 6), proven with a chmod-644 git on PATH; subcommandOf skips the values of -c/-C so the identity pass reports \"git log\"; the identity pass failure names its sample context.",
+      "files_hint": [
+        "src/git/run.ts",
+        "src/git/index.ts",
+        "src/pipeline/run.ts",
+        "test/integration/git/run.test.ts",
+        "test/integration/cli.run.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t27-git-spawn-errors-and-subcommand.md",
+      "status": "todo"
+    },
+    {
+      "id": "T28",
+      "title": "Shut out personal and system git attributes, and read blame's ignore-revs list from committed history only",
+      "layer": "infra",
+      "deps": [
+        "T27"
+      ],
+      "acs": [
+        "AC-21",
+        "AC-01"
+      ],
+      "dod": "isolatedEnv sets XDG_CONFIG_HOME to an empty folder and GIT_ATTR_NOSYSTEM=1; blame clears the ignore-revs list and uses only HEAD's committed copy of blame.ignoreRevsFile (from repository config); hostile XDG attributes, a dirty and a missing ignore-revs file each give a byte-identical report.",
+      "files_hint": [
+        "src/git/run.ts",
+        "src/git/blame.ts",
+        "src/git/ignoreRevs.ts",
+        "src/git/index.ts",
+        "src/pipeline/ports.ts",
+        "src/pipeline/run.ts",
+        "src/cli/main.ts",
+        "test/helpers/fixtures.ts",
+        "test/integration/fidelity/fidelity.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t28-pin-attributes-and-ignore-revs.md",
+      "status": "todo"
+    },
+    {
+      "id": "T29",
+      "title": "Tell an unreadable repository and dubious ownership apart from \"not a git repository\"",
+      "layer": "infra",
+      "deps": [
+        "T28"
+      ],
+      "acs": [
+        "AC-19",
+        "AC-17"
+      ],
+      "dod": "\"Permission denied\" from git → PERMISSION_DENIED naming the path; \"dubious ownership\" → NOT_A_CLONE with a safe.directory pointer; anything else → NOT_A_CLONE with git's first stderr line; integration tests cover the first two.",
+      "files_hint": [
+        "src/git/repo.ts",
+        "test/integration/git/repo.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t29-repository-probe-error-classes.md",
+      "status": "todo"
+    },
+    {
+      "id": "T30",
+      "title": "Stop taking blame work and reporting progress once one blame has failed",
+      "layer": "app",
+      "deps": [
+        "T28"
+      ],
+      "acs": [],
+      "dod": "After a rejected blame no new blame starts and no progress event is emitted; a unit test with a failing fake proves it.",
+      "files_hint": [
+        "src/pipeline/run.ts",
+        "test/unit/pipeline/run.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t30-stop-blaming-after-a-failure.md",
+      "status": "todo"
+    },
+    {
+      "id": "T31",
+      "title": "Keep a replaced report's permissions, create new ones private, and make the temp-file write safe",
+      "layer": "infra",
+      "deps": [],
+      "acs": [
+        "AC-02",
+        "AC-02b"
+      ],
+      "dod": "A replaced report keeps its mode, a new one is 0600 (cli.md §8 says so); the temp name is random, EEXIST retries, only a temp this call created is removed; ENOSPC/EISDIR map to \"cannot write\"; tests cover both modes, a folder at the target (rename fails, no temp left) and removePendingTemps during a write.",
+      "files_hint": [
+        "src/report/output.ts",
+        "test/integration/report/output.test.ts",
+        "docs/features/lines-code-counter/contracts/cli.md"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t31-report-write-mode-and-temp-safety.md",
+      "status": "todo"
+    },
+    {
+      "id": "T32",
+      "title": "Explain an empty report instead of drawing blank charts, and carry Chart.js's full licence",
+      "layer": "ui",
+      "deps": [
+        "T24"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-05"
+      ],
+      "dod": "With zero counted lines the charts are replaced by a note pointing at the patterns; a <noscript> line exists; ADR-0001 §Consequences notes the choice; the inlined script carries the full MIT notices of Chart.js and @kurkle/color.",
+      "files_hint": [
+        "src/report/charts.ts",
+        "src/report/render.ts",
+        "src/report/viewSwitcher.ts",
+        "src/report/tables.ts",
+        "test/unit/report/",
+        "docs/features/lines-code-counter/adr/0001-*.md"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t32-empty-report-and-chartjs-licence.md",
+      "status": "todo"
+    },
+    {
+      "id": "T33",
+      "title": "Make the browser suite order-independent, cover the missing switch paths and give the charts accessible labels",
+      "layer": "tests",
+      "deps": [
+        "T25",
+        "T32"
+      ],
+      "acs": [
+        "AC-08",
+        "AC-11",
+        "AC-12"
+      ],
+      "dod": "Each browser test sets its own view; author→fileType, aria-pressed, the stacked incomplete note, keyboard activation, the empty report and distinct labels are asserted; the canvas aria-label names the current view and range and changes on a switch; the palette is colour-blind safe with varied dashes.",
+      "files_hint": [
+        "src/report/viewSwitcher.ts",
+        "src/report/charts.ts",
+        "test/browser/report.browser.test.ts",
+        "test/helpers/fixtures.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t33-browser-suite-and-chart-accessibility.md",
+      "status": "todo"
+    },
+    {
+      "id": "T34",
+      "title": "Run every US-08 stop on the built CLI with the read-only check, and close the AC-07 and git-minimum documentation gaps",
+      "layer": "tests",
+      "deps": [
+        "T29",
+        "T31"
+      ],
+      "acs": [
+        "AC-07",
+        "AC-17",
+        "AC-18",
+        "AC-19",
+        "AC-21",
+        "AC-22"
+      ],
+      "dod": "Built-CLI cases for bad config (3), not a clone / bare / empty (8), shallow and partial (9), unreadable repo (11), each with one stderr line, no report and the repo unchanged; the AC-14 run checks the repo is unchanged; AC-07's regex covers the reason and T13/T21 list AC-07; cli.md §6 and sad.md §2 record git 2.45.0 (--no-lazy-fetch).",
+      "files_hint": [
+        "test/integration/safety/safety.test.ts",
+        "test/integration/fidelity/fidelity.test.ts",
+        "docs/features/lines-code-counter/tasks.json",
+        "docs/features/lines-code-counter/tasks/",
+        "docs/features/lines-code-counter/contracts/cli.md",
+        "docs/features/lines-code-counter/sad.md"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t34-end-to-end-stops-and-traceability.md",
+      "status": "todo"
     }
   ]
 }

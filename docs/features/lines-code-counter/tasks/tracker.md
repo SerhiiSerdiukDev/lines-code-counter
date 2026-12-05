@@ -30,5 +30,17 @@
 | [T20](./t20-tests-figure-fidelity.md) | Prove figure fidelity end to end: incremental equals naive blame, hostile config, mailmap and alias cases, determinism | tests | Serhii Serdiuk | M | T19 | done | COMMIT |
 | [T21](./t21-tests-safety-and-read-only.md) | Prove the run is safe: repository unchanged on every path, existing report kept on failure, offline and injection-proof output | tests | Serhii Serdiuk | M | T19 | done | COMMIT |
 | [T22](./t22-tests-report-in-the-browser.md) | Open the generated report in a headless browser and prove the switches, the marks and that nothing injected runs | tests | Serhii Serdiuk | M | T19 | done | COMMIT |
+| [T23](./t23-fix-binary-judgement-per-path.md) | Judge binary files at each sample point on their own content, and prove the noise exclusions end to end | infra | Serhii Serdiuk | M | — | todo | — |
+| [T24](./t24-skip-non-utf8-paths.md) | Exclude and count paths whose names are not valid UTF-8, and show the count in the report | infra | Serhii Serdiuk | M | T23 | todo | — |
+| [T25](./t25-author-series-selection-and-labels.md) | Fill the chart series with current authors first and departed authors by peak, and keep series labels distinct | domain | Serhii Serdiuk | S | — | todo | — |
+| [T26](./t26-alias-override-only-on-disagreement.md) | Record an alias override only when the alias list and the mailmap name different people | domain | Serhii Serdiuk | S | — | todo | — |
+| [T27](./t27-git-spawn-errors-and-subcommand.md) | Map a git that cannot be started to GIT_MISSING and name the right subcommand in GIT_FAILED | infra | Serhii Serdiuk | S | — | todo | — |
+| [T28](./t28-pin-attributes-and-ignore-revs.md) | Shut out personal and system git attributes, and read blame's ignore-revs list from committed history only | infra | Serhii Serdiuk | M | T27 | todo | — |
+| [T29](./t29-repository-probe-error-classes.md) | Tell an unreadable repository and dubious ownership apart from "not a git repository" | infra | Serhii Serdiuk | S | T28 | todo | — |
+| [T30](./t30-stop-blaming-after-a-failure.md) | Stop taking blame work and reporting progress once one blame has failed | app | Serhii Serdiuk | S | T28 | todo | — |
+| [T31](./t31-report-write-mode-and-temp-safety.md) | Keep a replaced report's permissions, create new ones private, and make the temp-file write safe | infra | Serhii Serdiuk | M | — | todo | — |
+| [T32](./t32-empty-report-and-chartjs-licence.md) | Explain an empty report instead of drawing blank charts, and carry Chart.js's full licence | ui | Serhii Serdiuk | S | T24 | todo | — |
+| [T33](./t33-browser-suite-and-chart-accessibility.md) | Make the browser suite order-independent, cover the missing switch paths and give the charts accessible labels | tests | Serhii Serdiuk | M | T25, T32 | todo | — |
+| [T34](./t34-end-to-end-stops-and-traceability.md) | Run every US-08 stop on the built CLI with the read-only check, and close the AC-07 and git-minimum documentation gaps | tests | Serhii Serdiuk | M | T29, T31 | todo | — |
 
-**Total:** 22 tasks, ~19 person-days (S = ½ day, M = L = 1 day; every task ≤ 1 day).
+**Total:** 34 tasks (T23–T34 are review follow-ups from `_review/review-2026-12-05.md`), ~26 person-days (S = ½ day, M = L = 1 day; every task ≤ 1 day).
