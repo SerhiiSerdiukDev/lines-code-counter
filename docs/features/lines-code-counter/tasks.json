@@ -635,7 +635,7 @@
         "test/integration/fidelity/fidelity.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t28-pin-attributes-and-ignore-revs.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T29",

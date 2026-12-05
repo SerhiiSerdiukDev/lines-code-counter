@@ -11,6 +11,7 @@ import {
   binaryPaths,
   blameCounts,
   createEmptyWorkTree,
+  ignoreRevsArgs,
   lfsPointers,
   listTree,
   probeGitVersion,
@@ -61,10 +62,14 @@ const clock: Clock = { now: () => performance.now() };
 export async function run(argv: readonly string[], io: Io = defaultIo): Promise<number> {
   const verbose = argv.includes('--verbose');
   let emptyWorkTree: string | undefined;
+  let pinFolder: string | undefined;
   const emptyDir = (): string => (emptyWorkTree ??= createEmptyWorkTree());
+  const pinDir = (): string => (pinFolder ??= createEmptyWorkTree());
   const cleanup = (): void => {
     if (emptyWorkTree !== undefined) removeEmptyWorkTree(emptyWorkTree);
+    if (pinFolder !== undefined) removeEmptyWorkTree(pinFolder);
     emptyWorkTree = undefined;
+    pinFolder = undefined;
     removePendingTemps();
   };
   cleanups.add(cleanup);
@@ -98,7 +103,13 @@ export async function run(argv: readonly string[], io: Io = defaultIo): Promise<
     const output: OutputPort = createOutputAdapter();
 
     const pre = await preflight(options, configText, { git, output }, cwd);
-    const { model, timings } = await runAnalysis(pre, git, { jobs: options.jobs, clock, progress: printer.sink });
+    // blame.ignoreRevsFile from HEAD's committed copy only (review F-10), resolved once per run.
+    const blameArgs = ignoreRevsArgs(pre.repo.root, pre.repo.headSha, pinDir);
+    const analysisGit: GitPort = {
+      ...git,
+      blameCounts: async (root, sha, path) => blameCounts(root, sha, path, await blameArgs),
+    };
+    const { model, timings } = await runAnalysis(pre, analysisGit, { jobs: options.jobs, clock, progress: printer.sink });
     const renderStart = clock.now();
     const html = renderReport(model);
     const { replaced } = await output.writeAtomic(pre.reportPath, html);

@@ -38,7 +38,7 @@ function gitMissing(): AppError {
   return new AppError('GIT_MISSING', 'git was not found on PATH; install git and make sure the git command is reachable');
 }
 
-/** The isolated environment: no inherited GIT_*, no personal or system configuration. */
+/** The isolated environment: no inherited GIT_*, no personal or system configuration or attributes. */
 export function isolatedEnv(extra: Readonly<Record<string, string>> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(process.env)) if (!key.startsWith('GIT_')) env[key] = value;
@@ -46,6 +46,11 @@ export function isolatedEnv(extra: Readonly<Record<string, string>> = {}): NodeJ
     ...env,
     GIT_CONFIG_GLOBAL: devNull,
     GIT_CONFIG_NOSYSTEM: '1',
+    // Personal and machine-wide attribute files change binary judgement (review F-09): the
+    // personal one lives under XDG_CONFIG_HOME (a path that holds no folder here), the system one
+    // is switched off.
+    XDG_CONFIG_HOME: devNull,
+    GIT_ATTR_NOSYSTEM: '1',
     GIT_OPTIONAL_LOCKS: '0',
     GIT_NO_LAZY_FETCH: '1',
     GIT_TERMINAL_PROMPT: '0',

@@ -136,6 +136,9 @@ export function writeHostileConfig(dir: string): string {
   writeFileSync(mailmap, 'Hijacked <hijack@example.test> <b@example.test>\nHijacked <hijack@example.test> <a@example.test>\n');
   const attributes = join(dir, 'hostile.gitattributes');
   writeFileSync(attributes, '*.ts binary\n*.md -diff\n');
+  // git's default personal attributes file, read when XDG_CONFIG_HOME points here (review F-09).
+  mkdirSync(join(dir, 'git'), { recursive: true });
+  writeFileSync(join(dir, 'git', 'attributes'), '*.ts binary\n*.md binary\n');
   const path = join(dir, 'hostile.gitconfig');
   writeFileSync(
     path,

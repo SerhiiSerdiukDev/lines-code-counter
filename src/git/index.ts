@@ -6,6 +6,7 @@ export { blameCounts } from './blame.js';
 export { readTimeline } from './history.js';
 export type { TimelineCommit } from './history.js';
 export { readIdentities } from './identities.js';
+export { ignoreRevsArgs } from './ignoreRevs.js';
 export type { IdentityRow } from './identities.js';
 export { lfsPointers } from './lfs.js';
 export { createPool } from './pool.js';

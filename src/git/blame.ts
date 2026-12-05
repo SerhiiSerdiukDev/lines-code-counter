@@ -7,9 +7,15 @@ import { streamGit } from './run.js';
 
 const GROUP_HEADER = /^([0-9a-f]{40,64}) \d+ \d+ (\d+)$/;
 
-export async function blameCounts(root: string, sha: CommitSha, path: RelPath): Promise<Map<CommitSha, number>> {
+/** `extraArgs`: the run's pinned ignore-revs arguments (see ignoreRevs.ts). */
+export async function blameCounts(
+  root: string,
+  sha: CommitSha,
+  path: RelPath,
+  extraArgs: readonly string[] = [],
+): Promise<Map<CommitSha, number>> {
   const counts = new Map<CommitSha, number>();
-  await streamGit(['blame', '--porcelain', '--no-textconv', sha, '--', path], { cwd: root }, (line) => {
+  await streamGit(['blame', '--porcelain', '--no-textconv', ...extraArgs, sha, '--', path], { cwd: root }, (line) => {
     if (line.startsWith('\t')) return;
     const m = GROUP_HEADER.exec(line);
     if (m?.[1] !== undefined) counts.set(m[1], (counts.get(m[1]) ?? 0) + Number(m[2]));
