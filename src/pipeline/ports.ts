@@ -31,8 +31,8 @@ export interface GitPort {
   readIdentities(root: string, headSha: CommitSha): Promise<IdentityRow[]>;
   touchedPaths(root: string, fromSha: CommitSha, toSha: CommitSha): Promise<Set<RelPath>>;
   listTree(root: string, sha: CommitSha): Promise<TreeEntryWithBlob[]>;
-  /** Binary among paths added or changed from `fromSha` (undefined = the empty tree) to `toSha`. */
-  binaryPaths(root: string, fromSha: CommitSha | undefined, toSha: CommitSha): Promise<Set<RelPath>>;
+  /** Paths git judges binary at `sha` on their own content, among `paths` (every path when undefined). */
+  binaryPaths(root: string, sha: CommitSha, paths: readonly RelPath[] | undefined): Promise<Set<RelPath>>;
   lfsPointers(root: string, entries: readonly TreeEntryWithBlob[]): Promise<Set<RelPath>>;
   blameCounts(root: string, sha: CommitSha, path: RelPath): Promise<Map<CommitSha, number>>;
 }

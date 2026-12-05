@@ -10,8 +10,8 @@ owner: "Serhii Serdiuk"
 estimate: "M"
 source: "review-2026-12-05"
 findings: ["F-01", "F-06"]
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 <!-- Follow-up task from the review gate. The findings below are copied verbatim from
 docs/features/lines-code-counter/_review/review-2026-12-05.md; the review file wins over this snapshot. -->

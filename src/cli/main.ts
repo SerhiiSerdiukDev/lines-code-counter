@@ -11,7 +11,6 @@ import {
   binaryPaths,
   blameCounts,
   createEmptyWorkTree,
-  emptyTreeSha,
   lfsPointers,
   listTree,
   probeGitVersion,
@@ -92,8 +91,7 @@ export async function run(argv: readonly string[], io: Io = defaultIo): Promise<
       readIdentities: (root, headSha) => readIdentities(root, headSha, emptyDir()),
       touchedPaths,
       listTree,
-      binaryPaths: async (root, fromSha, toSha) =>
-        binaryPaths(root, fromSha ?? (await emptyTreeSha(root)), toSha, emptyDir()),
+      binaryPaths: (root, sha, paths) => binaryPaths(root, sha, paths, emptyDir()),
       lfsPointers,
       blameCounts,
     };

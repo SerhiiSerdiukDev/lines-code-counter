@@ -529,7 +529,7 @@
         "test/integration/fidelity/fidelity.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t23-fix-binary-judgement-per-path.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T24",

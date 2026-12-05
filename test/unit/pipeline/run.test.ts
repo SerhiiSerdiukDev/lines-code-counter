@@ -48,7 +48,8 @@ function fakeGit(over: Partial<GitPort> = {}, delay = false) {
       ]),
     touchedPaths: (_root, from, to) => Promise.resolve(new Set(TOUCHED[`${from}..${to}`] ?? [])),
     listTree: (_root, sha) => Promise.resolve(TREES[sha] ?? []),
-    binaryPaths: (_root, from, to) => Promise.resolve(new Set(from === undefined && to === C1 ? ['img.bin'] : [])),
+    binaryPaths: (_root, sha, paths) =>
+      Promise.resolve(new Set(sha === C1 && (paths === undefined || paths.includes('img.bin')) ? ['img.bin'] : [])),
     lfsPointers: (_root, entries) => Promise.resolve(new Set(entries.filter((x) => x.blobSha === 'l1').map((x) => x.path))),
     blameCounts: async (_root, sha, path) => {
       await wait();

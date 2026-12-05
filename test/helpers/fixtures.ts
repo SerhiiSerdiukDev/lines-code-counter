@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { createTempRepo, type Author, type TempRepo } from './tempRepo.js';
@@ -52,7 +52,8 @@ const lines = (...xs: string[]): string => `${xs.join('\n')}\n`;
 
 /**
  * A multi-year history (2022-11 … 2024-02, with gap months) holding merges with and without net
- * change, a rename, a delete-and-re-add, a revert, side-branch edits, noise files, a committed
+ * change, a rename, a delete-and-re-add, a revert, side-branch edits, noise files, a binary file
+ * that becomes text, a symlink that becomes a binary file, a committed
  * .mailmap and authors merged by mailmap only, by alias list only, and overridden by the alias list.
  */
 export function buildFidelityRepo(): TempRepo {
@@ -99,6 +100,17 @@ export function buildFidelityRepo(): TempRepo {
   // Delete and re-add.
   gitAs(repo, OTHER_ALIAS, '2023-08-01T09:00:00Z', ['rm', '--quiet', 'src/util.ts']);
   gitAs(repo, OTHER_ALIAS, '2023-08-01T09:00:00Z', ['commit', '--quiet', '-m', 'delete util']);
+  // A binary file that later becomes text, and a symlink that later becomes a binary file (F-01).
+  commit(repo, TEST_USER, '2023-08-10T09:00:00Z', 'binary blob and a symlink', { 'src/blob.ts': 'x\u0000y\n' });
+  symlinkSync('a.ts', join(repo.dir, 'src/link.ts'));
+  gitAs(repo, TEST_USER, '2023-08-11T09:00:00Z', ['add', '-A']);
+  gitAs(repo, TEST_USER, '2023-08-11T09:00:00Z', ['commit', '--quiet', '-m', 'symlink']);
+  unlinkSync(join(repo.dir, 'src/link.ts'));
+  commit(repo, TEST_USER, '2023-09-04T09:00:00Z', 'blob becomes text, symlink becomes binary', {
+    'src/blob.ts': lines('now', 'text'),
+    'src/link.ts': 'bin\u0000data\n',
+  });
+
   commit(repo, OTHER_ALIAS, '2023-10-01T09:00:00Z', 're-add util', { 'src/util.ts': lines('u1', 'U2 again', 'u3') });
 
   // Revert an earlier commit.
@@ -199,5 +211,26 @@ export function buildManyAuthorsRepo(): TempRepo {
     commit(repo, author, date, `user ${i + 1}`, { [`src/f${i + 1}${exts[i % 3] ?? '.ts'}`]: `${content}\n` });
   }
   commit(repo, { name: 'Test User 01', email: 'user1@example.test' }, '2024-05-20T09:00:00Z', 'last', { 'src/f1.ts': 'line 0\nline 1\nmay\n' });
+  return repo;
+}
+
+/**
+ * Source files beside every default noise category (AC-05): a lock file, build output, vendored
+ * code, an image, a snapshot for a user pattern (AC-06) and a `.ts` file git judges binary.
+ * Counted: src/app.ts (3 lines) and README.md (2 lines).
+ */
+export function buildNoiseRepo(): TempRepo {
+  const repo = createTempRepo();
+  commit(repo, TEST_USER, '2024-01-10T09:00:00Z', 'noise', {
+    'src/app.ts': lines('a', 'b', 'c'),
+    'README.md': lines('# r', 'text'),
+    'yarn.lock': lines('lock', 'lock'),
+    'dist/app.js': lines('built'),
+    'vendor/lib.js': lines('vendored'),
+    'logo.png': '\u0089PNG\r\n\u001a\n\u0000\u0000',
+    'src/__snapshots__/app.snap': lines('snap', 'snap', 'snap'),
+    'src/weird.ts': 'x\u0000y\n',
+  });
+  commit(repo, OTHER_USER, '2024-02-10T09:00:00Z', 'more noise', { 'dist/app.js': lines('built', 'again') });
   return repo;
 }

@@ -117,16 +117,19 @@ export async function runAnalysis(pre: PreflightResult, git: GitPort, settings: 
           const tree = (await atPoint(month, sha, undefined, () => git.listTree(repo.root, sha))).filter(isRegular);
           const blobs = new Map(tree.map((e) => [e.path, e.blobSha]));
 
-          // Binary judgement: new or changed blobs only, unless committed attributes changed.
+          // Binary judgement on each path's own content at this point: every path when the
+          // committed attributes changed, else only paths whose regular-file blob is new or changed
+          // (a symlink or submodule turned into a file has no previous blob, so it is new).
           const attributesChanged =
             prevSha === undefined ||
             [...blobs.keys(), ...prevBlobs.keys()].some((p) => isAttributesFile(p) && blobs.get(p) !== prevBlobs.get(p));
           if (attributesChanged) {
-            binary = await atPoint(month, sha, undefined, () => git.binaryPaths(repo.root, undefined, sha));
+            binary = await atPoint(month, sha, undefined, () => git.binaryPaths(repo.root, sha, undefined));
           } else {
-            const changed = await atPoint(month, sha, undefined, () => git.binaryPaths(repo.root, prevSha, sha));
+            const changed = [...blobs].filter(([p, blob]) => prevBlobs.get(p) !== blob).map(([p]) => p);
+            const judged = await atPoint(month, sha, undefined, () => git.binaryPaths(repo.root, sha, changed));
             binary = new Set([...binary].filter((p) => blobs.has(p) && blobs.get(p) === prevBlobs.get(p)));
-            for (const p of changed) binary.add(p);
+            for (const p of judged) binary.add(p);
           }
 
           const unknown = tree.filter((e) => !lfsBlobs.has(e.blobSha));

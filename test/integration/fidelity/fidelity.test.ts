@@ -55,14 +55,22 @@ function oracle(dir: string): { periods: string[]; byAuthor: Map<string, number>
   const points = selectSamplePoints(timeline);
   const byAuthor: Map<string, number>[] = [];
   const byType: Map<string, number>[] = [];
+  const emptyTree = g(['hash-object', '-t', 'tree', '/dev/null']).trim();
   for (const { sha } of points) {
     const a = new Map<string, number>();
     const t = new Map<string, number>();
+    // Naive binary judgement: every file at this point against the empty tree.
+    const binary = new Set(
+      g(['diff', '--numstat', '-z', '--no-renames', emptyTree, sha])
+        .split('\0')
+        .filter((r) => r.startsWith('-\t-\t'))
+        .map((r) => r.slice(4)),
+    );
     const files = g(['ls-tree', '-r', '-z', sha])
       .split('\0')
       .filter((r) => r.startsWith('100'))
       .map((r) => r.slice(r.indexOf('\t') + 1))
-      .filter((p) => !noise(p));
+      .filter((p) => !noise(p) && !binary.has(p));
     for (const path of files) {
       for (const line of g(['blame', '-l', '-s', '--root', sha, '--', path]).split('\n')) {
         if (line === '') continue;
@@ -114,6 +122,10 @@ describe('figure fidelity (QG-1, ADR-0002, ADR-0003)', () => {
     expect(view.periods[0]).toBe('2022-11');
     expect(view.periods.at(-1)).toBe('2024-02');
     expect(view.periods).toHaveLength(16);
+    // The fixture's binary→text and symlink→binary steps are visible in the figures.
+    const ts = data.views.monthlyFileType.series.find((x) => x.key === '.ts')?.values ?? [];
+    const at = (month: string): number => ts[view.periods.indexOf(month)] ?? -1;
+    expect(at('2023-09') - at('2023-08')).toBe(2);
     view.periods.forEach((_, i) => {
       const reported = new Map(view.series.map((s) => [s.key, s.values[i] ?? 0]));
       const expected = truth.byAuthor[i] ?? new Map<string, number>();
