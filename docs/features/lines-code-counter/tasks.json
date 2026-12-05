@@ -1,0 +1,512 @@
+{
+  "slug": "lines-code-counter",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Register every CLI error code with its exit number, the shared value types and the runtime dependencies",
+      "layer": "domain",
+      "deps": [],
+      "acs": [],
+      "dod": "errors.test.ts proves every ErrorCode maps to its cli.md §6 exit number and quoteForTerminal escapes control characters; chart.js and ignore are runtime dependencies.",
+      "files_hint": [
+        "src/shared/errors.ts",
+        "src/shared/types.ts",
+        "src/shared/quote.ts",
+        "src/shared/index.ts",
+        "package.json",
+        "package-lock.json",
+        "test/unit/shared/"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t01-shared-error-codes-and-types.md",
+      "status": "todo"
+    },
+    {
+      "id": "T2",
+      "title": "Parse and shape-validate the JSON configuration file and reject alias-list conflicts",
+      "layer": "domain",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-15",
+        "AC-22"
+      ],
+      "dod": "Unit tests prove every cli.md §4.1 shape rule yields CONFIG_INVALID with the exact field path and a duplicated alias address yields ALIAS_CONFLICT naming the address and both people (AC-15, AC-22).",
+      "files_hint": [
+        "src/config/configFile.ts",
+        "src/config/aliases.ts",
+        "test/unit/config/configFile.test.ts",
+        "test/unit/config/aliases.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t02-config-file-and-alias-list.md",
+      "status": "todo"
+    },
+    {
+      "id": "T3",
+      "title": "Define the default noise patterns, validate ignore patterns and merge all sources with their origin",
+      "layer": "domain",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-05",
+        "AC-06",
+        "AC-07"
+      ],
+      "dod": "Unit tests prove each cli.md §4.3 rule rejects with IGNORE_PATTERN_INVALID naming pattern, source and rule, the default list covers every AC-05 noise category, and merge order/source is default→config→cli.",
+      "files_hint": [
+        "src/config/ignorePatterns.ts",
+        "test/unit/config/ignorePatterns.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t03-ignore-patterns.md",
+      "status": "todo"
+    },
+    {
+      "id": "T4",
+      "title": "Parse the lcc command line into RunOptions, resolve the report path and read the configuration file bytes",
+      "layer": "ports",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-06",
+        "AC-22"
+      ],
+      "dod": "Unit tests prove every cli.md §3 option and USAGE failure, the <repo-name> and default report-path rules (AC-01), repeatable --ignore (AC-06) and the config not-found/unreadable messages (AC-22).",
+      "files_hint": [
+        "src/cli/args.ts",
+        "src/cli/configBytes.ts",
+        "src/cli/help.ts",
+        "src/config/options.ts",
+        "test/unit/cli/args.test.ts",
+        "test/unit/config/options.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t04-cli-arguments-and-options.md",
+      "status": "todo"
+    },
+    {
+      "id": "T5",
+      "title": "Classify file types and decide which tree entries are counted",
+      "layer": "domain",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-03b",
+        "AC-05",
+        "AC-06"
+      ],
+      "dod": "Unit tests prove the AC-03b file-type rules and that ignore-matched, binary, LFS-pointer, symlink and submodule entries are not counted (AC-05, AC-06).",
+      "files_hint": [
+        "src/analysis/fileType.ts",
+        "src/analysis/countedEntries.ts",
+        "test/unit/analysis/fileType.test.ts",
+        "test/unit/analysis/countedEntries.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t05-analysis-file-type-and-counted-entries.md",
+      "status": "todo"
+    },
+    {
+      "id": "T6",
+      "title": "Resolve each commit to one author by mailmap plus alias list and record alias overrides",
+      "layer": "domain",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-13",
+        "AC-14",
+        "AC-15b"
+      ],
+      "dod": "Unit tests prove mailmap-only merge (AC-13), alias-only merge under the alias name (AC-14) and alias-wins with a recorded override (AC-15b) per the ADR-0003 rule.",
+      "files_hint": [
+        "src/analysis/identity.ts",
+        "test/unit/analysis/identity.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t06-analysis-identity-resolution.md",
+      "status": "todo"
+    },
+    {
+      "id": "T7",
+      "title": "Select one sample point per UTC month along the first-parent timeline, with no gaps",
+      "layer": "domain",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-08",
+        "AC-10"
+      ],
+      "dod": "Unit tests prove one sample point per UTC month from the first commit's month to HEAD's month (AC-08), gap months reuse the previous commit (AC-10), and out-of-order dates cannot reorder the timeline.",
+      "files_hint": [
+        "src/analysis/samplePoints.ts",
+        "test/unit/analysis/samplePoints.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t07-analysis-sample-points.md",
+      "status": "todo"
+    },
+    {
+      "id": "T8",
+      "title": "Aggregate per-path line counts into the composition at a sample point, assert equal totals and build the current tables",
+      "layer": "domain",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-03",
+        "AC-04"
+      ],
+      "dod": "Unit tests prove file-type total = author total = overall total with TOTALS_MISMATCH on a broken input (AC-04) and both tables ordered largest first with counts and shares (AC-03).",
+      "files_hint": [
+        "src/analysis/composition.ts",
+        "src/analysis/tables.ts",
+        "test/unit/analysis/composition.test.ts",
+        "test/unit/analysis/tables.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t08-analysis-composition-and-tables.md",
+      "status": "todo"
+    },
+    {
+      "id": "T9",
+      "title": "Precompute the four chart views and define the ReportModel consumed by the report",
+      "layer": "domain",
+      "deps": [
+        "T7",
+        "T8"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-09",
+        "AC-09b",
+        "AC-11",
+        "AC-12"
+      ],
+      "dod": "Unit tests prove the four precomputed views satisfy cli.md §9.3 D1–D5: December/HEAD yearly values with the incomplete flag (AC-09, AC-09b), top ten plus others (AC-11) and per-period sums equal totals (AC-04, AC-12).",
+      "files_hint": [
+        "src/analysis/views.ts",
+        "src/analysis/reportModel.ts",
+        "test/unit/analysis/views.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t09-analysis-chart-views-and-report-model.md",
+      "status": "todo"
+    },
+    {
+      "id": "T10",
+      "title": "Build the isolated git process runner and the preflight probes for git and the repository",
+      "layer": "infra",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-17",
+        "AC-17b",
+        "AC-18",
+        "AC-19",
+        "AC-20"
+      ],
+      "dod": "Integration tests on temp repos prove GIT_MISSING (AC-20), NOT_A_CLONE for non-clone/bare/empty (AC-17), root resolution for subfolder and linked worktree (AC-17b), INCOMPLETE_CLONE for shallow/partial (AC-18) and PERMISSION_DENIED read (AC-19).",
+      "files_hint": [
+        "src/git/run.ts",
+        "src/git/pool.ts",
+        "src/git/version.ts",
+        "src/git/repo.ts",
+        "test/integration/git/repo.test.ts",
+        "test/integration/git/run.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t10-git-runner-and-repository-probes.md",
+      "status": "todo"
+    },
+    {
+      "id": "T11",
+      "title": "Read the first-parent timeline, the mailmap-pinned identity pass and the touched paths per interval",
+      "layer": "infra",
+      "deps": [
+        "T10"
+      ],
+      "acs": [
+        "AC-08",
+        "AC-13",
+        "AC-21"
+      ],
+      "dod": "Integration tests prove the first-parent timeline (AC-08), HEAD-pinned mailmap identities unaffected by a dirty .mailmap (AC-13, AC-21) and the per-commit touched-path union.",
+      "files_hint": [
+        "src/git/history.ts",
+        "src/git/identities.ts",
+        "src/git/touched.ts",
+        "src/git/tempDir.ts",
+        "test/integration/git/history.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t11-git-history-queries.md",
+      "status": "todo"
+    },
+    {
+      "id": "T12",
+      "title": "List tree entries, detect binary and LFS-pointer files, and stream blame into commit-to-line counts",
+      "layer": "infra",
+      "deps": [
+        "T10"
+      ],
+      "acs": [
+        "AC-05",
+        "AC-21"
+      ],
+      "dod": "Integration tests prove ls-tree modes, git-judged binary detection pinned to the commit's attributes (AC-05, AC-21), LFS pointer detection and streamed blame counts equal to plain git blame.",
+      "files_hint": [
+        "src/git/tree.ts",
+        "src/git/binary.ts",
+        "src/git/lfs.ts",
+        "src/git/blame.ts",
+        "test/integration/git/snapshot.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t12-git-snapshot-and-blame.md",
+      "status": "todo"
+    },
+    {
+      "id": "T13",
+      "title": "Declare the pipeline ports and run the fail-closed preflight in the fixed order",
+      "layer": "app",
+      "deps": [
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "acs": [
+        "AC-02c",
+        "AC-18",
+        "AC-19"
+      ],
+      "dod": "Unit tests with fake ports prove the cli.md §7 order with first failure stopping all later checks, OUTPUT_INSIDE_REPO (AC-02c), incomplete-clone refusal before analysis (AC-18) and the unwritable-folder stop (AC-19).",
+      "files_hint": [
+        "src/pipeline/ports.ts",
+        "src/pipeline/preflight.ts",
+        "test/unit/pipeline/preflight.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t13-pipeline-ports-and-preflight.md",
+      "status": "todo"
+    },
+    {
+      "id": "T14",
+      "title": "Walk the sample points with incremental re-blame, emit progress and assemble the ReportModel",
+      "layer": "app",
+      "deps": [
+        "T5",
+        "T6",
+        "T9",
+        "T13"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-08",
+        "AC-10"
+      ],
+      "dod": "Unit tests with a fake GitPort prove the ADR-0002 re-blame set and carry-over, the monthly range and gap months (AC-08, AC-10), the per-point totals check (AC-04), and with a fake clock the 10 s/5 s progress cadence.",
+      "files_hint": [
+        "src/pipeline/run.ts",
+        "src/pipeline/progress.ts",
+        "test/unit/pipeline/run.test.ts",
+        "test/unit/pipeline/progress.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t14-pipeline-incremental-walk.md",
+      "status": "todo"
+    },
+    {
+      "id": "T15",
+      "title": "Render the report shell: escaping, the embedded JSON block, the content security policy, the header and the notices",
+      "layer": "ui",
+      "deps": [
+        "T9"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-16",
+        "AC-16b",
+        "AC-17b"
+      ],
+      "dod": "Unit tests prove HTML/JSON escaping of hostile repository text (AC-16b), a hash-based default-src 'none' CSP with zero external references (AC-01), the internal-use notice and composition framing (AC-16) and the analysed-root header (AC-17b).",
+      "files_hint": [
+        "src/report/escape.ts",
+        "src/report/page.ts",
+        "src/report/notices.ts",
+        "src/report/style.ts",
+        "test/unit/report/escape.test.ts",
+        "test/unit/report/page.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t15-report-shell-escaping-and-notices.md",
+      "status": "todo"
+    },
+    {
+      "id": "T16",
+      "title": "Render the composition tables, the ignore patterns in effect, the binary count and the alias overrides",
+      "layer": "ui",
+      "deps": [
+        "T15"
+      ],
+      "acs": [
+        "AC-03",
+        "AC-03b",
+        "AC-05",
+        "AC-06",
+        "AC-15b"
+      ],
+      "dod": "Unit tests on a literal ReportModel prove both tables with counts, shares and author email (AC-03, AC-03b), the patterns-in-effect list with sources and binary count (AC-05, AC-06) and the alias-override rows (AC-15b).",
+      "files_hint": [
+        "src/report/tables.ts",
+        "src/report/format.ts",
+        "test/unit/report/tables.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t16-report-tables-and-run-settings.md",
+      "status": "todo"
+    },
+    {
+      "id": "T17",
+      "title": "Inline Chart.js and render the line and stacked-column charts with their view switches",
+      "layer": "ui",
+      "deps": [
+        "T15"
+      ],
+      "acs": [
+        "AC-08",
+        "AC-09b",
+        "AC-11",
+        "AC-12"
+      ],
+      "dod": "Unit tests on the rendered HTML prove the line and stacked-column chart sections with granularity and dimension toggles, Chart.js inlined once from node_modules, and the switcher script hashed in the CSP (AC-08, AC-09b, AC-11, AC-12 markup).",
+      "files_hint": [
+        "src/report/charts.ts",
+        "src/report/viewSwitcher.ts",
+        "test/unit/report/charts.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t17-report-charts-and-view-switcher.md",
+      "status": "todo"
+    },
+    {
+      "id": "T18",
+      "title": "Assemble the report document and write it atomically with the output adapter",
+      "layer": "infra",
+      "deps": [
+        "T16",
+        "T17"
+      ],
+      "acs": [
+        "AC-02",
+        "AC-02b",
+        "AC-02c",
+        "AC-19"
+      ],
+      "dod": "Tests prove the synthetic 72×100×50 report is ≤ 5 MB, an existing report is replaced atomically with replaced=true (AC-02), a failed write leaves it byte-identical with no temp file (AC-02b), and an unwritable folder is named (AC-19).",
+      "files_hint": [
+        "src/report/render.ts",
+        "src/report/output.ts",
+        "test/unit/report/render.test.ts",
+        "test/integration/report/output.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t18-report-render-and-atomic-write.md",
+      "status": "todo"
+    },
+    {
+      "id": "T19",
+      "title": "Wire main.ts: adapters, preflight, run, progress printing, result lines and docs for src/pipeline",
+      "layer": "wiring",
+      "deps": [
+        "T4",
+        "T10",
+        "T11",
+        "T12",
+        "T14",
+        "T18"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-17b",
+        "AC-20"
+      ],
+      "dod": "Integration tests on the built CLI prove the happy path prints the report path (AC-01), a re-run reports replacement (AC-02), a subfolder resolves to the root (AC-17b) and missing git exits 6 (AC-20); docs list src/pipeline.",
+      "files_hint": [
+        "src/cli/main.ts",
+        "src/cli/progressPrinter.ts",
+        "src/cli/index.ts",
+        "src/config/index.ts",
+        "src/git/index.ts",
+        "src/analysis/index.ts",
+        "src/report/index.ts",
+        "src/pipeline/index.ts",
+        "test/integration/cli.run.test.ts",
+        "test/integration/cli.smoke.test.ts",
+        "CLAUDE.md",
+        "docs/architecture-map.md"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t19-wire-the-composition-root.md",
+      "status": "todo"
+    },
+    {
+      "id": "T20",
+      "title": "Prove figure fidelity end to end: incremental equals naive blame, hostile config, mailmap and alias cases, determinism",
+      "layer": "tests",
+      "deps": [
+        "T19"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-13",
+        "AC-14",
+        "AC-15b",
+        "AC-21"
+      ],
+      "dod": "Integration tests on the built CLI prove per-file counts equal naive per-point git blame at every sample point, identical reports under a hostile personal config, dirty .mailmap/.gitattributes, reruns and any --jobs (AC-04, AC-21), and the mailmap/alias/override cases (AC-13, AC-14, AC-15b).",
+      "files_hint": [
+        "test/integration/fidelity/",
+        "test/helpers/fixtures.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t20-tests-figure-fidelity.md",
+      "status": "todo"
+    },
+    {
+      "id": "T21",
+      "title": "Prove the run is safe: repository unchanged on every path, existing report kept on failure, offline and injection-proof output",
+      "layer": "tests",
+      "deps": [
+        "T19"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02b",
+        "AC-16b",
+        "AC-19",
+        "AC-21"
+      ],
+      "dod": "Integration tests on the built CLI prove the repository state is unchanged after success and every failure path (AC-21), an existing report survives failed runs (AC-02b), the report has no external references (AC-01), hostile text stays literal (AC-16b) and an unwritable folder stops with exit 11 (AC-19).",
+      "files_hint": [
+        "test/integration/safety/",
+        "test/helpers/repoState.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t21-tests-safety-and-read-only.md",
+      "status": "todo"
+    },
+    {
+      "id": "T22",
+      "title": "Open the generated report in a headless browser and prove the switches, the marks and that nothing injected runs",
+      "layer": "tests",
+      "deps": [
+        "T19"
+      ],
+      "acs": [
+        "AC-08",
+        "AC-09b",
+        "AC-11",
+        "AC-12",
+        "AC-16b"
+      ],
+      "dod": "A headless-browser test opens generated reports and proves the monthly/yearly and file-type/author switches on both charts (AC-08, AC-12), the incomplete-year mark (AC-09b), top ten plus Others (AC-11) and that injected text never runs (AC-16b).",
+      "files_hint": [
+        "test/browser/",
+        "package.json",
+        "package-lock.json",
+        "vitest.config.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t22-tests-report-in-the-browser.md",
+      "status": "todo"
+    }
+  ]
+}
