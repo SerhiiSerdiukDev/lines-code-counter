@@ -165,7 +165,7 @@
         "test/unit/analysis/tables.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t08-analysis-composition-and-tables.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T9",

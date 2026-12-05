@@ -15,7 +15,7 @@
 | [T5](./t05-analysis-file-type-and-counted-entries.md) | Classify file types and decide which tree entries are counted | domain | Serhii Serdiuk | S | T1 | done | COMMIT |
 | [T6](./t06-analysis-identity-resolution.md) | Resolve each commit to one author by mailmap plus alias list and record alias overrides | domain | Serhii Serdiuk | S | T1 | done | COMMIT |
 | [T7](./t07-analysis-sample-points.md) | Select one sample point per UTC month along the first-parent timeline, with no gaps | domain | Serhii Serdiuk | S | T1 | done | COMMIT |
-| [T8](./t08-analysis-composition-and-tables.md) | Aggregate per-path line counts into the composition at a sample point, assert equal totals and build the current tables | domain | Serhii Serdiuk | M | T1 | todo | — |
+| [T8](./t08-analysis-composition-and-tables.md) | Aggregate per-path line counts into the composition at a sample point, assert equal totals and build the current tables | domain | Serhii Serdiuk | M | T1 | done | COMMIT |
 | [T9](./t09-analysis-chart-views-and-report-model.md) | Precompute the four chart views and define the ReportModel consumed by the report | domain | Serhii Serdiuk | M | T7, T8 | todo | — |
 | [T10](./t10-git-runner-and-repository-probes.md) | Build the isolated git process runner and the preflight probes for git and the repository | infra | Serhii Serdiuk | L | T1 | todo | — |
 | [T11](./t11-git-history-queries.md) | Read the first-parent timeline, the mailmap-pinned identity pass and the touched paths per interval | infra | Serhii Serdiuk | M | T10 | todo | — |
