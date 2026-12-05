@@ -215,7 +215,7 @@
         "test/integration/git/run.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t10-git-runner-and-repository-probes.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T11",
