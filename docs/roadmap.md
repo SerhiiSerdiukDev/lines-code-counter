@@ -1,6 +1,6 @@
 ---
 status: living
-updated_at: "2026-12-04"
+updated_at: "2026-12-05"
 ---
 
 # Roadmap — lines-code-counter
@@ -20,17 +20,17 @@ A team lead runs one local command against a GitHub repository and opens one off
 | # | Step | Source | Size | Status |
 |---|---|---|:---:|---|
 | 1 | Skeleton — the project builds, boots, and runs an empty test suite and lint in CI ([`_scaffold`](./features/_scaffold/)) | `architecture-map.md` §Stack | S | spec'd |
-| 2 | Current-state snapshot — `lcc <repo>` writes one HTML report with blame-attributed line tables by file type and by author at HEAD, with default noise exclusions and user ignore patterns applied | `idea-brief.md` §2. Problem + §5. Out of scope (Noise files) | M | idea |
-| 3 | History + line chart — monthly sample points on first-parent history, blamed at each, plotted as a line chart with a monthly / yearly switch | `idea-brief.md` §7. Recommendation | M | idea |
-| 4 | Stacked-column chart — the same time series rendered as stacked columns, monthly / yearly | `idea-brief.md` §2. Problem | S | idea |
-| 5 | Author aliases — one person's several names / emails collapse into one author row (git's native `.mailmap` plus an optional alias list in the config) | `idea-brief.md` §6. Risks (2) | S | idea |
+| 2 | Current-state snapshot — `lcc <repo>` writes one HTML report with blame-attributed line tables by file type and by author at HEAD, with default noise exclusions and user ignore patterns applied ([`lines-code-counter`](./features/lines-code-counter/)) | `idea-brief.md` §2. Problem + §5. Out of scope (Noise files) | M | spec'd |
+| 3 | History + line chart — monthly sample points on first-parent history, blamed at each, plotted as a line chart with a monthly / yearly switch ([`lines-code-counter`](./features/lines-code-counter/)) | `idea-brief.md` §7. Recommendation | M | spec'd |
+| 4 | Stacked-column chart — the same time series rendered as stacked columns, monthly / yearly ([`lines-code-counter`](./features/lines-code-counter/)) | `idea-brief.md` §2. Problem | S | spec'd |
+| 5 | Author aliases — one person's several names / emails collapse into one author row (git's native `.mailmap` plus an optional alias list in the config) ([`lines-code-counter`](./features/lines-code-counter/)) | `idea-brief.md` §6. Risks (2) | S | spec'd |
 | 6 | Scale to the target repo → see [Not yet specified](#not-yet-specified) | `idea-brief.md` §6. Risks (1) | fog | idea |
 
 ## Not yet specified
 
 | Area | What we'd have to learn | Blocks | How it gets sharpened |
 |---|---|:---:|---|
-| Scale to the target repo | How big the work repo is (commits, tracked files, LOC) and how long the naive history run of step 3 takes on it — and therefore whether caching, incremental runs or a sparser sampling interval are needed at all, and which | 6 | Recon pass on the work repo: `git rev-list --first-parent --count HEAD`, tracked-file count, and a timed run of step 3's history blame |
+| Scale to the target repo | How big the work repo is (commits, tracked files, LOC) and how long the naive history run of step 3 takes on it — and therefore whether caching, incremental runs or a sparser sampling interval are needed at all, and which | 6 | Recon pass on the work repo: `git rev-list --first-parent --count HEAD`, tracked-file count, and a timed run of step 3's history blame. If the run is too slow, also decide the lever: sparser sampling, reuse of earlier results, or a limited history window; each changes AC-08, AC-10 and the glossary's monthly sampling in the `lines-code-counter` spec |
 
 ## Out of scope
 
@@ -42,11 +42,7 @@ A team lead runs one local command against a GitHub repository and opens one off
 
 ## Open decisions
 
-| # | Question | Type | Owner | Blocks |
-|---|---|:---:|:---:|:---:|
-| D1 | Is "file type" the file extension, a language mapping (e.g. `.ts` + `.tsx` → TypeScript), or both? | grilling | human | 2 |
-| D2 | What do the over-time charts plot — totals by file type, by author, or a switch between them? | grilling | human | 3 |
-| D3 | Beyond git's `.mailmap`, how are aliases declared — a config alias list, email normalization, or both? | grilling | human | 5 |
+None open — D1–D3 were closed by the `lines-code-counter` spec (see below).
 
 ## Decisions so far
 
@@ -58,6 +54,10 @@ A team lead runs one local command against a GitHub repository and opens one off
 - History is sampled on first-parent → [`architecture-map.md` §Stack](./architecture-map.md)
 - `git blame --line-porcelain` already applies `.mailmap`, so author aliases start from git's own support → `git help blame` (MAPPING AUTHORS)
 - Noise exclusions ship inside the snapshot step rather than as a separate step → this roadmap (owner review)
+- File type = the lower-cased file extension, no language mapping (D1) → [`spec`](./features/lines-code-counter/spec.md)
+- Over-time charts switch between file type and author (D2) → [`spec`](./features/lines-code-counter/spec.md)
+- Aliases = the repo's `.mailmap` plus an optional alias list in the tool's config; the alias list wins on conflict (D3) → [`spec`](./features/lines-code-counter/spec.md)
+- Input is a local clone only; the tool never clones or fetches → [`spec`](./features/lines-code-counter/spec.md)
 
 ## Dependency graph
 
