@@ -954,7 +954,7 @@
         ".github/workflows/cadence.yml"
       ],
       "file": "docs/features/lines-code-counter/tasks/t44-progress-cadence-measurement.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T45",
