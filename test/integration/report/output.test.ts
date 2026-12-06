@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { createOutputAdapter, removePendingTemps } from '../../../src/report/output.js';
+import { createOutputAdapter, removePendingTemps, writeError } from '../../../src/report/output.js';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'lcc-out-')));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -93,10 +93,35 @@ describe('report/output — createOutputAdapter', () => {
     const temps = (): string[] => readdirSync(dir).filter((f) => f.endsWith('.tmp'));
     const write = out.writeAtomic(join(dir, 'r.html'), 'x'.repeat(256 * 1024 * 1024)).catch(() => undefined);
     while (temps().length === 0) await new Promise((r) => setImmediate(r));
+    // A fixed-length temp name, whatever the target's length (review G-08).
+    expect(temps()).toEqual([expect.stringMatching(/^\.lcc-[0-9a-f]{16}\.tmp$/)]);
     removePendingTemps();
     expect(temps()).toEqual([]);
     await write;
     expect(temps()).toEqual([]);
+  });
+
+  it('writes a report whose name is 240 bytes long (review G-08)', async () => {
+    const dir = join(root, 'long');
+    mkdirSync(dir);
+    const name = `${'r'.repeat(235)}.html`;
+    expect(await out.writeAtomic(join(dir, name), 'report')).toEqual({ replaced: false });
+    expect(readdirSync(dir)).toEqual([name]);
+  });
+
+  it('reports a name past the file-system limit as "cannot write" and leaves no temp file (review G-08)', async () => {
+    const dir = join(root, 'too-long');
+    mkdirSync(dir);
+    const path = join(dir, `${'r'.repeat(300)}.html`);
+    const err = await out.writeAtomic(path, 'report').catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'PERMISSION_DENIED', message: `cannot write ${JSON.stringify(path)}: the file name is too long` });
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('maps a full quota and a too-large file to "cannot write" (review G-08)', () => {
+    const fail = (code: string): unknown => writeError('/out', '/out/r.html', Object.assign(new Error(code), { code }));
+    expect(fail('EDQUOT')).toMatchObject({ code: 'PERMISSION_DENIED', message: 'cannot write "/out": the disk quota is exceeded' });
+    expect(fail('EFBIG')).toMatchObject({ code: 'PERMISSION_DENIED', message: 'cannot write "/out/r.html": the file is too large' });
   });
 
   it('probes writability: writable, missing and unwritable folders (AC-19)', async () => {

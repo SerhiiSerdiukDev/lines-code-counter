@@ -878,7 +878,7 @@
         "test/integration/report/output.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t40-fixed-length-temp-name.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T41",

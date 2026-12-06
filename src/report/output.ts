@@ -6,7 +6,7 @@
 import { randomBytes } from 'node:crypto';
 import { constants, unlinkSync } from 'node:fs';
 import { access, open, realpath, rename, stat, unlink, type FileHandle } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { AppError } from '../shared/errors.js';
 import { quoteForTerminal } from '../shared/quote.js';
@@ -38,26 +38,30 @@ function reasonOf(err: unknown): string {
 const NEW_REPORT_MODE = 0o600;
 const TEMP_ATTEMPTS = 5;
 
-/** Write failures the team lead can act on → PERMISSION_DENIED "cannot write …" (review F-19). */
-function writeError(dir: string, path: string, err: unknown): unknown {
+/** Write failures the team lead can act on → PERMISSION_DENIED "cannot write …" (review F-19, G-08). */
+export function writeError(dir: string, path: string, err: unknown): unknown {
   const code = (err as NodeJS.ErrnoException).code;
-  if (code === 'EISDIR' || code === 'ENOTEMPTY' || code === 'EEXIST') {
-    return new AppError('PERMISSION_DENIED', `cannot write ${quoteForTerminal(path)}: it is a folder`);
-  }
+  const cannotWrite = (where: string, reason: string): AppError =>
+    new AppError('PERMISSION_DENIED', `cannot write ${quoteForTerminal(where)}: ${reason}`);
+  if (code === 'EISDIR' || code === 'ENOTEMPTY' || code === 'EEXIST') return cannotWrite(path, 'it is a folder');
+  if (code === 'ENAMETOOLONG') return cannotWrite(path, 'the file name is too long');
+  if (code === 'EFBIG') return cannotWrite(path, 'the file is too large');
+  if (code === 'EDQUOT') return cannotWrite(dir, 'the disk quota is exceeded');
   if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS' || code === 'ENOENT' || code === 'ENOSPC') {
-    return new AppError('PERMISSION_DENIED', `cannot write ${quoteForTerminal(dir)}: ${reasonOf(err)}`);
+    return cannotWrite(dir, reasonOf(err));
   }
   return err;
 }
 
 /**
- * Creates a fresh temp file beside `path` under an unpredictable name; never opens an existing one.
+ * Creates a fresh temp file beside `path` under an unpredictable, fixed-length name; never opens an existing one.
  * The name is registered for interrupt cleanup before the file exists, so no moment has the file
  * on disk but unknown to `removePendingTemps`; a name that turns out to be taken is unregistered.
  */
 async function createTemp(path: string): Promise<{ temp: string; handle: FileHandle }> {
   for (let attempt = 1; ; attempt += 1) {
-    const temp = join(dirname(path), `.${basename(path)}.${randomBytes(8).toString('hex')}.tmp`);
+    // A fixed-length name, so a target name near the file-system limit still fits (review G-08).
+    const temp = join(dirname(path), `.lcc-${randomBytes(8).toString('hex')}.tmp`);
     pending.add(temp);
     try {
       return { temp, handle: await open(temp, 'wx', NEW_REPORT_MODE) };
