@@ -999,7 +999,7 @@
         "docs/features/lines-code-counter/test-plan.md"
       ],
       "file": "docs/features/lines-code-counter/tasks/t46-ignore-revs-pathspec-empty-and-folder-links.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T47",

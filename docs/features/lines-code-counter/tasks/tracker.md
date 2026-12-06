@@ -53,7 +53,7 @@
 | [T43](./t43-end-to-end-proof-gaps.md) | Close the end-to-end proof gaps for AC-02c, AC-13, AC-14, AC-15 and AC-17, and fix the AC claims | tests | Serhii Serdiuk | M | T38 | done | COMMIT |
 | [T44](./t44-progress-cadence-measurement.md) | Measure the progress cadence on a slowed built-CLI run, opt-in and on a schedule | tests | Serhii Serdiuk | S | T43 | done | COMMIT |
 | [T45](./t45-contract-and-document-alignment.md) | Bring cli.md, sad.md, data-model.md and test-plan.md in line with the follow-up behaviour | docs | Serhii Serdiuk | M | T35, T36, T37, T38, T39, T40, T41, T42, T43, T44 | done | COMMIT |
-| [T46](./t46-ignore-revs-pathspec-empty-and-folder-links.md) | Read ignore-revs paths literally, skip empty values as git does, and follow a symlink at every path part | infra | Serhii Serdiuk | M | — | todo | — |
+| [T46](./t46-ignore-revs-pathspec-empty-and-folder-links.md) | Read ignore-revs paths literally, skip empty values as git does, and follow a symlink at every path part | infra | Serhii Serdiuk | M | — | done | COMMIT |
 | [T47](./t47-binary-shadow-keeps-local-binary-keys-per-run.md) | Keep the repository-local binary keys in the shadow config, and hold the shadow per run instead of in a module cache | infra | Serhii Serdiuk | M | T46 | todo | — |
 | [T48](./t48-count-invalid-names-across-sample-points.md) | Count non-UTF-8 names skipped at any sample point, not only at HEAD | app | Serhii Serdiuk | M | — | todo | — |
 | [T49](./t49-repository-probe-corrupt-head-and-non-permission-errors.md) | Tell a corrupt HEAD from an unborn one, and report only EACCES/EPERM as permission denied in the location probe | infra | Serhii Serdiuk | S | T47 | todo | — |

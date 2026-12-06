@@ -6,7 +6,7 @@
  * working-folder copy never counts.
  */
 import { writeFileSync } from 'node:fs';
-import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
+import { isAbsolute, join, posix, relative, sep } from 'node:path';
 
 import type { CommitSha } from '../shared/types.js';
 import { runGitBuffer, streamGit } from './run.js';
@@ -20,46 +20,86 @@ const CLEAR = '--no-ignore-revs-file';
 /** How many symlinks are followed before a name is given up on (git's own limit is 40). */
 const MAX_LINKS = 40;
 
-/** The configured names in effect: every value after the last empty one (git resets the list there). */
+/** The prefix git strips from a path value, which then skips a missing file (review H-01). */
+const OPTIONAL = ':(optional)';
+
+/**
+ * The configured names in effect: every non-empty value. git keeps the values in a sorted set, so
+ * an empty value from configuration sorts first and resets nothing (review H-02).
+ */
 async function configuredNames(root: string): Promise<string[]> {
   const values: string[] = [];
   await streamGit(['config', '-z', '--get-all', 'blame.ignoreRevsFile'], { cwd: root, separator: '\0', okExitCodes: [1] }, (v) =>
     values.push(v),
   );
-  const reset = values.lastIndexOf('');
-  return values.slice(reset + 1);
+  return values.map((v) => (v.startsWith(OPTIONAL) ? v.slice(OPTIONAL.length) : v)).filter((v) => v !== '');
 }
 
-/** One entry of HEAD's tree: mode and object, or undefined when the path is not there. */
-async function treeEntry(root: string, headSha: CommitSha, path: string): Promise<{ mode: string; object: string } | undefined> {
-  const records: string[] = [];
-  await streamGit(['ls-tree', '-z', '--full-tree', headSha, '--', path], { cwd: root, separator: '\0' }, (r) => records.push(r));
-  for (const record of records) {
-    const tab = record.indexOf('\t');
-    if (tab < 0 || record.slice(tab + 1) !== path) continue;
-    const [mode = '', , object = ''] = record.slice(0, tab).split(' ');
-    return { mode, object };
-  }
-  return undefined;
+interface TreeEntry {
+  mode: string;
+  object: string;
 }
 
-/** A tree path inside the repository, or undefined when it leaves it. */
-function insideTree(path: string): string | undefined {
-  const normal = posix.normalize(path);
-  if (normal === '.' || normal === '..' || normal.startsWith('../') || posix.isAbsolute(normal)) return undefined;
-  return normal;
+/**
+ * Looks names up one tree object at a time, so no name ever reaches git as a pathspec (review
+ * H-01, H-04). Each tree is listed once per run of `committedBlob`.
+ */
+function treeReader(root: string): (tree: string, name: string) => Promise<TreeEntry | undefined> {
+  const listed = new Map<string, Promise<Map<string, TreeEntry>>>();
+  const list = async (tree: string): Promise<Map<string, TreeEntry>> => {
+    const entries = new Map<string, TreeEntry>();
+    await streamGit(['ls-tree', '-z', tree], { cwd: root, separator: '\0' }, (record) => {
+      const tab = record.indexOf('\t');
+      if (tab < 0) return;
+      const [mode = '', , object = ''] = record.slice(0, tab).split(' ');
+      entries.set(record.slice(tab + 1), { mode, object });
+    });
+    return entries;
+  };
+  return async (tree, name) => {
+    let entries = listed.get(tree);
+    if (entries === undefined) {
+      entries = list(tree);
+      listed.set(tree, entries);
+    }
+    return (await entries).get(name);
+  };
 }
 
-/** The blob HEAD holds at `path`, following committed symlinks inside HEAD's tree. */
+/**
+ * The blob HEAD holds at `path`, resolving it one part at a time and following committed symlinks
+ * at every part, inside HEAD's tree only (review G-02, H-04). An absolute target, a path that
+ * leaves the tree, or more than MAX_LINKS links gives undefined.
+ */
 async function committedBlob(root: string, headSha: CommitSha, path: string): Promise<string | undefined> {
-  let current: string | undefined = path;
-  for (let hops = 0; current !== undefined && hops <= MAX_LINKS; hops += 1) {
-    const entry = await treeEntry(root, headSha, current);
+  const lookup = treeReader(root);
+  const rootTree = `${headSha}^{tree}`;
+  const folders: string[] = [];
+  let pending = path.split('/');
+  let links = 0;
+  while (pending.length > 0) {
+    const [part = '', ...rest] = pending;
+    pending = rest;
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      if (folders.pop() === undefined) return undefined;
+      continue;
+    }
+    const entry = await lookup(folders.at(-1) ?? rootTree, part);
     if (entry === undefined) return undefined;
-    if (entry.mode === '100644' || entry.mode === '100755') return entry.object;
-    if (entry.mode !== '120000') return undefined;
-    const target = (await runGitBuffer(['cat-file', 'blob', entry.object], { cwd: root })).toString('utf8');
-    current = posix.isAbsolute(target) ? undefined : insideTree(posix.join(posix.dirname(current), target));
+    if (entry.mode === '040000') {
+      folders.push(entry.object);
+    } else if (entry.mode === '120000') {
+      links += 1;
+      if (links > MAX_LINKS) return undefined;
+      const target = (await runGitBuffer(['cat-file', 'blob', entry.object], { cwd: root })).toString('utf8');
+      if (posix.isAbsolute(target)) return undefined;
+      pending = [...target.split('/'), ...pending];
+    } else if (entry.mode === '100644' || entry.mode === '100755') {
+      return pending.every((p) => p === '' || p === '.') ? entry.object : undefined;
+    } else {
+      return undefined;
+    }
   }
   return undefined;
 }
@@ -71,8 +111,8 @@ async function committedBlob(root: string, headSha: CommitSha, path: string): Pr
 export async function ignoreRevsArgs(root: string, headSha: CommitSha, pinDir: () => string): Promise<string[]> {
   const args = [CLEAR];
   for (const configured of await configuredNames(root)) {
-    const rel = relative(root, resolve(root, configured));
-    if (rel === '' || rel.startsWith(`..${sep}`) || rel === '..' || isAbsolute(rel)) continue;
+    const rel = isAbsolute(configured) ? relative(root, configured) : configured;
+    if (rel === '' || isAbsolute(rel)) continue;
     const blob = await committedBlob(root, headSha, rel.split(sep).join('/'));
     if (blob === undefined) continue;
     const pinned = join(pinDir(), `ignore-revs-${args.length}`);

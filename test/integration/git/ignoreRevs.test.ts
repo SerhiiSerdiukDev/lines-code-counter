@@ -61,6 +61,8 @@ describe('blame.ignoreRevsFile pinned to HEAD', () => {
 });
 
 const carl = { name: 'Third User', email: 'third@example.test' };
+/** A committed file whose name reads as pathspec magic (review H-01). */
+const MAGIC_NAME = ':(attr)revs';
 
 interface Run {
   status: number | null;
@@ -92,7 +94,10 @@ function lastLines(html: string): Map<string, number> {
   return new Map(data.views.monthlyAuthor.series.map((s) => [s.key, s.values.at(-1) ?? 0]));
 }
 
-/** Every configured file counts, an empty value resets the list, a symlink resolves in HEAD (review G-02). */
+/**
+ * Every configured file counts, an empty value is a no-op as in git's real behaviour, a symlink
+ * resolves in HEAD at any path part, and names are literal (review G-02, H-01, H-02, H-04).
+ */
 describe('blame.ignoreRevsFile: several values and a committed symlink', () => {
   let repo: TempRepo;
   let work: string;
@@ -108,6 +113,8 @@ describe('blame.ignoreRevsFile: several values and a committed symlink', () => {
     writeFileSync(join(repo.dir, 'ci', 'revs-two'), `${r1}\n`);
     writeFileSync(join(repo.dir, 'ci', 'revs-three'), `${r2}\n`);
     symlinkSync('ci/revs-two', join(repo.dir, IGNORE_FILE));
+    symlinkSync('ci', join(repo.dir, 'cidir'));
+    writeFileSync(join(repo.dir, MAGIC_NAME), `${r1}\n`);
     repo.git(['add', '-A']);
     repo.commit({}, { author: ada, date: '2024-04-10T00:00:00Z', message: 'ignore lists' });
     work = realpathSync(mkdtempSync(join(tmpdir(), 'lcc-ignorerevs-multi-')));
@@ -135,11 +142,44 @@ describe('blame.ignoreRevsFile: several values and a committed symlink', () => {
     expect(res.temps).toEqual([]);
   });
 
-  it('drops the files listed before an empty value', () => {
+  it('skips an empty value and still applies every other file, as git blame does (review H-02)', () => {
     setValues('ci/revs-two', '', 'ci/revs-three');
-    const last = lastLines(lccPrivate(repo.dir, work, 'reset.html').html);
-    expect(last.get('other@example.test')).toBe(1);
+    const res = lccPrivate(repo.dir, work, 'empty.html');
+    expect(res.stderr).toBe('lcc: report written\n');
+    const last = lastLines(res.html);
+    expect(last.get('other@example.test') ?? 0).toBe(0);
     expect(last.get('third@example.test') ?? 0).toBe(0);
+    setValues('ci/revs-two', '');
+    expect(lastLines(lccPrivate(repo.dir, work, 'empty-last.html').html).get('other@example.test') ?? 0).toBe(0);
+  });
+
+  it('strips a leading :(optional) as git does for path values (review H-01)', () => {
+    setValues(':(optional)ci/revs-two');
+    const res = lccPrivate(repo.dir, work, 'optional.html');
+    expect(res.stderr).toBe('lcc: report written\n');
+    expect(res.status).toBe(0);
+    expect(lastLines(res.html).get('other@example.test') ?? 0).toBe(0);
+  });
+
+  it('reads a name that looks like pathspec magic literally (review H-01)', () => {
+    setValues(MAGIC_NAME);
+    const res = lccPrivate(repo.dir, work, 'magic.html');
+    expect(res.stderr).toBe('lcc: report written\n');
+    expect(res.status).toBe(0);
+    expect(lastLines(res.html).get('other@example.test') ?? 0).toBe(0);
+    setValues(':(bogus)nothing-here');
+    const bogus = lccPrivate(repo.dir, work, 'bogus.html');
+    expect(bogus.stderr).toBe('lcc: report written\n');
+    expect(bogus.status).toBe(0);
+  });
+
+  it('follows a committed symlink in a folder part of the path (review H-04)', () => {
+    setValues('cidir/revs-two');
+    const res = lccPrivate(repo.dir, work, 'folder-link.html');
+    expect(res.stderr).toBe('lcc: report written\n');
+    expect(lastLines(res.html).get('other@example.test') ?? 0).toBe(0);
+    setValues('cidir/../ci/revs-three');
+    expect(lastLines(lccPrivate(repo.dir, work, 'folder-link-up.html').html).get('third@example.test') ?? 0).toBe(0);
   });
 
   it('follows a committed symlink inside HEAD instead of failing every blame', () => {
