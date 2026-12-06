@@ -329,6 +329,9 @@ describe('report in a browser: injected content is inert (AC-16b)', () => {
     await page.context().close();
     cleanupOrigin();
   });
+  afterEach(async () => {
+    await expectInert(page, seen);
+  });
 
   it('shows hostile values exactly as written', async () => {
     const authorTable = (await page.locator('#by-author table').innerText()).replace(/\s+/g, ' ');
@@ -354,14 +357,19 @@ describe('report in a browser: injected content is inert (AC-16b)', () => {
 describe('report in a browser: same-name authors (review F-17)', () => {
   let repo: TempRepo;
   let page: Page;
+  let seen: Observed;
 
   beforeAll(async () => {
     repo = buildSameNameRepo();
-    ({ page } = await open(generate(repo.dir, 'same-name.html')));
+    ({ page, seen } = await open(generate(repo.dir, 'same-name.html')));
   });
   afterAll(async () => {
     await page.context().close();
     repo.cleanup();
+  });
+  // Every test here is checked for inertness too, including after the switch to authors (review H-17).
+  afterEach(async () => {
+    await expectInert(page, seen);
   });
 
   it('shows distinct legend labels for two people called Sam and for a person called Others', async () => {
@@ -386,6 +394,9 @@ describe('report in a browser: nothing counted (review F-18)', () => {
   afterAll(async () => {
     await page.context().close();
     repo.cleanup();
+  });
+  afterEach(async () => {
+    await expectInert(page, seen);
   });
 
   it('shows the explanation instead of charts, with no error', async () => {

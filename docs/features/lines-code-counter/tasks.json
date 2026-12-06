@@ -1142,7 +1142,7 @@
         "test/browser/report.browser.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t54-inertness-in-every-browser-describe.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T55",
