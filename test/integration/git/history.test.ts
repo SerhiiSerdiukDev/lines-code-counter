@@ -117,3 +117,34 @@ describe('git/history, identities, touched', () => {
     expect(existsSync(dir)).toBe(false);
   });
 });
+
+/**
+ * A name that starts with a newline or a byte-order mark comes back exactly as committed, also when
+ * the file changes and changes back within one interval, so its blob alone would not show it
+ * (review G-01, H-14).
+ */
+describe('git/touched — names starting with a newline or U+FEFF', () => {
+  const NL = '\nnl.ts';
+  const BOM = '﻿bom.ts';
+  let repo: TempRepo;
+  const sha: Record<string, string> = {};
+
+  beforeAll(() => {
+    repo = createTempRepo();
+    const at = (date: string) => ({ author: { name: 'Test User', email: 'tu@example.test' }, date, message: date });
+    sha.base = repo.commit({ 'a.ts': 'a\n' }, at('2024-01-01T00:00:00Z'));
+    sha.add = repo.commit({ [NL]: 'x\n', [BOM]: 'y\n', 'plain.ts': 'p\n' }, at('2024-01-02T00:00:00Z'));
+    sha.edit = repo.commit({ [NL]: 'x\nchanged\n', [BOM]: 'y\nchanged\n' }, at('2024-01-03T00:00:00Z'));
+    sha.revert = repo.commit({ [NL]: 'x\n', [BOM]: 'y\n' }, at('2024-01-04T00:00:00Z'));
+  });
+  afterAll(() => repo.cleanup());
+
+  it('keeps each name exactly, with no stripped or extra entries', async () => {
+    expect([...(await touchedPaths(repo.dir, sha.base ?? '', sha.add ?? ''))].sort()).toEqual([NL, BOM, 'plain.ts'].sort());
+  });
+
+  it('reports a change-and-revert within one interval, though the blob is unchanged', async () => {
+    expect(repo.git(['rev-parse', `${sha.add}:${NL}`])).toBe(repo.git(['rev-parse', `${sha.revert}:${NL}`]));
+    expect([...(await touchedPaths(repo.dir, sha.add ?? '', sha.revert ?? ''))].sort()).toEqual([NL, BOM].sort());
+  });
+});

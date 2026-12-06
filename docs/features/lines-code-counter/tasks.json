@@ -1093,7 +1093,7 @@
         "test/helpers/fixtures.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t51-touched-paths-names-with-newline-or-bom.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T52",
