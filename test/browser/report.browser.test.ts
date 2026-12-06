@@ -248,6 +248,16 @@ describe('report in a browser: charts and switches (AC-01, AC-08, AC-09b, AC-11,
     expect((await chart(page, 'line')).view).toBe('monthlyFileType');
   });
 
+  it('draws each full year as its December value, not a sum, and the incomplete year as its last month (AC-09, review H-11)', async () => {
+    await click(page, 'stacked', 'data-granularity', 'yearly');
+    const yearly = (await chart(page, 'stacked')).columnSums;
+    const periods = months('2022-03', '2024-05');
+    const monthly = (month: string): number => totals.monthly[periods.indexOf(month)] ?? Number.NaN;
+    expect(yearly).toEqual([monthly('2022-12'), monthly('2023-12'), monthly('2024-05')]);
+    const sum2023 = periods.filter((m) => m.startsWith('2023-')).reduce((acc, m) => acc + monthly(m), 0);
+    expect(yearly[1]).toBeLessThan(sum2023);
+  });
+
   it('switches back from authors to file types, pressing exactly the chosen buttons (AC-08, AC-12)', async () => {
     await click(page, 'line', 'data-dimension', 'author');
     expect(await pressed(page, 'line')).toEqual({ monthly: 'true', yearly: 'false', fileType: 'false', author: 'true' });

@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { cliEntry } from '../../helpers/buildCli.js';
 import { buildInjectionClone, INJECTION } from '../../helpers/fixtures.js';
+import { createGitShim, historyQueries } from '../../helpers/gitShim.js';
 import { snapshotRepoState, snapshotTree } from '../../helpers/repoState.js';
 import { createTempRepo, type TempRepo } from '../../helpers/tempRepo.js';
 
@@ -19,8 +20,8 @@ interface Result {
   stderr: string;
 }
 
-function lccIn(cwd: string, args: string[]): Result {
-  return spawnSync(process.execPath, [cliEntry, ...args], { cwd, encoding: 'utf8' });
+function lccIn(cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env): Result {
+  return spawnSync(process.execPath, [cliEntry, ...args], { cwd, encoding: 'utf8', env });
 }
 
 const tempsIn = (dir: string): string[] => readdirSync(dir).filter((f) => f.endsWith('.tmp'));
@@ -52,10 +53,10 @@ describe('read-only to the analysed repository on every path (AC-21, AC-02b)', (
   });
 
   /** Runs lcc and proves the repository is unchanged; for failures, that the old report survives. */
-  function check(args: string[], expectStatus: number, stderr: RegExp, cwd = work): Result {
+  function check(args: string[], expectStatus: number, stderr: RegExp, cwd = work, env: NodeJS.ProcessEnv = process.env): Result {
     writeFileSync(report(), EXISTING);
     const before = snapshotRepoState(repo.dir);
-    const res = lccIn(cwd, args);
+    const res = lccIn(cwd, args, env);
     expect(res.stderr).toMatch(stderr);
     expect(res.status).toBe(expectStatus);
     expect(snapshotRepoState(repo.dir)).toEqual(before);
@@ -74,22 +75,30 @@ describe('read-only to the analysed repository on every path (AC-21, AC-02b)', (
     expect(readFileSync(report(), 'utf8')).not.toBe(EXISTING);
   });
 
-  it('bad ignore pattern (exit 4)', () => {
+  it('bad ignore pattern (exit 4), with no git history query (review H-09)', () => {
+    const shim = createGitShim(mkdtempSync(join(work, 'shim-')));
     check(
       ['-o', report(), '--ignore', '!keep.ts', repo.dir],
       4,
       /^lcc: ignore pattern "!keep\.ts" from the command line is not accepted: re-including files with a leading ! is not supported\n$/,
+      work,
+      shim.env,
     );
+    expect(historyQueries(shim.calls())).toEqual([]);
   });
 
-  it('alias conflict (exit 5)', () => {
+  it('alias conflict (exit 5), with no git history query (review H-09)', () => {
     const config = join(work, 'conflict.json');
     writeFileSync(config, JSON.stringify({ aliases: [{ name: 'A', emails: ['x@example.test'] }, { name: 'B', emails: ['X@example.test'] }] }));
+    const shim = createGitShim(mkdtempSync(join(work, 'shim-')));
     check(
       ['-o', report(), '-c', config, repo.dir],
       5,
       /^lcc: alias list in ".*conflict\.json" maps "x@example\.test" to two people: "A" \(aliases\[0\]\) and "B" \(aliases\[1\]\)\n$/,
+      work,
+      shim.env,
     );
+    expect(historyQueries(shim.calls())).toEqual([]);
   });
 
   it('output inside the repository (exit 10)', () => {
@@ -139,10 +148,10 @@ describe('every US-08 stop on the built CLI: one line, no report, target untouch
   });
 
   /** Runs lcc on `target` and proves the stop: exit code, one stderr line, old report kept, target unchanged. */
-  function stop(target: string, extra: string[], status: number, stderr: RegExp): void {
+  function stop(target: string, extra: string[], status: number, stderr: RegExp, env: NodeJS.ProcessEnv = process.env): void {
     writeFileSync(report(), EXISTING);
     const before = snapshotTree(target);
-    const res = lccIn(work, ['-o', report(), ...extra, target]);
+    const res = lccIn(work, ['-o', report(), ...extra, target], env);
     expect(res.stderr).toMatch(stderr);
     expect(res.stderr.trimEnd().split('\n')).toHaveLength(1);
     expect(res.status).toBe(status);
@@ -152,10 +161,18 @@ describe('every US-08 stop on the built CLI: one line, no report, target untouch
     expect(snapshotTree(target)).toEqual(before);
   }
 
-  it('an invalid configuration file (exit 3)', () => {
+  it('an invalid configuration file (exit 3), with no git history query (review H-09)', () => {
     const config = join(work, 'bad.json');
     writeFileSync(config, '{"bogus": 1}');
-    stop(origin.dir, ['-c', config], 3, /^lcc: configuration file ".*bad\.json": unknown key "bogus"\n$/);
+    const shim = createGitShim(mkdtempSync(join(work, 'shim-')));
+    stop(origin.dir, ['-c', config], 3, /^lcc: configuration file ".*bad\.json": unknown key "bogus"\n$/, shim.env);
+    expect(historyQueries(shim.calls())).toEqual([]);
+  });
+
+  it('a git below the supported minimum (exit 7), before any repository check (review H-09)', () => {
+    const shim = createGitShim(mkdtempSync(join(work, 'shim-')), { version: 'git version 2.20.1' });
+    stop(origin.dir, [], 7, /^lcc: git 2\.20\.1 is too old; lcc needs git \d+\.\d+(\.\d+)? or newer\n$/, shim.env);
+    expect(shim.calls()).toEqual(['--version']);
   });
 
   it('a missing folder (exit 8)', () => {
