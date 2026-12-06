@@ -52,6 +52,6 @@
 | [T42](./t42-inertness-after-every-browser-test.md) | Check every browser test for inertness, not only the first page load | tests | Serhii Serdiuk | S | T41 | done | COMMIT |
 | [T43](./t43-end-to-end-proof-gaps.md) | Close the end-to-end proof gaps for AC-02c, AC-13, AC-14, AC-15 and AC-17, and fix the AC claims | tests | Serhii Serdiuk | M | T38 | done | COMMIT |
 | [T44](./t44-progress-cadence-measurement.md) | Measure the progress cadence on a slowed built-CLI run, opt-in and on a schedule | tests | Serhii Serdiuk | S | T43 | done | COMMIT |
-| [T45](./t45-contract-and-document-alignment.md) | Bring cli.md, sad.md, data-model.md and test-plan.md in line with the follow-up behaviour | docs | Serhii Serdiuk | M | T35, T36, T37, T38, T39, T40, T41, T42, T43, T44 | todo | — |
+| [T45](./t45-contract-and-document-alignment.md) | Bring cli.md, sad.md, data-model.md and test-plan.md in line with the follow-up behaviour | docs | Serhii Serdiuk | M | T35, T36, T37, T38, T39, T40, T41, T42, T43, T44 | done | COMMIT |
 
 **Total:** 45 tasks (T23–T34 are review follow-ups from `_review/review-2026-12-05.md`, T35–T45 from `_review/review-2026-12-06.md`), ~33 person-days (S = ½ day, M = L = 1 day; every task ≤ 1 day).

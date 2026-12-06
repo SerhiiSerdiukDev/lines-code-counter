@@ -144,7 +144,7 @@ src/
 - the analysed repository root, and the checked-out commit and its date;
 - the current-composition tables by file type and by author, with every row, its count and its share, and each author's name and email;
 - four chart views (monthly and yearly × file type and author). Each view carries ordered period labels, at most eleven series (ten named by contracts/cli.md D5 — current first by latest value, then departed by peak — plus «others»), the total per period and an incomplete-last-year flag;
-- the ignore patterns in effect, the number of files excluded as binary, and the alias-list overrides of the repository's mailmap.
+- the ignore patterns in effect, the number of files excluded as binary, the number of files skipped because their names are not valid UTF-8 (`invalidNamesSkipped`, AC-05), and the alias-list overrides of the repository's mailmap.
 
 The browser script only selects among the precomputed views. It computes nothing that an acceptance criterion depends on.
 
@@ -332,9 +332,12 @@ sequenceDiagram
         S->>G: probe small blobs for the large-file pointer header
         G-->>S: pointer files
         S->>S: drop matched paths, binary files, pointer files, symlinks and submodules
+        alt a path's name is not valid UTF-8
+            S->>S: skip that path and count it, never blamed or counted
+        end
     end
-    S->>S: record the patterns in effect and the number of files excluded as binary
-    Note over C,S: Postcondition: no noise file adds lines to any table or chart, and the report lists the patterns in effect, the team lead's own included, plus the binary count
+    S->>S: record the patterns in effect, the number of files excluded as binary and the number of names skipped
+    Note over C,S: Postcondition: no noise file adds lines to any table or chart, and the report lists the patterns in effect, the team lead's own included, plus the binary count and, when any, the skipped-name count
 ```
 
 ### US-04 — Compute composition over time
@@ -383,7 +386,7 @@ sequenceDiagram
     UI-->>U: one point per year, the last year marked incomplete when it ends before December
     U->>UI: switch the series to authors
     UI->>UI: select the precomputed author view
-    UI-->>U: the ten largest authors, plus others when there are more than ten
+    UI-->>U: ten named authors by D5 (current authors by latest lines, then departed authors by peak), plus others when more remain
     Note over U,UI: Postcondition: switching changes only the view, the report file is unchanged
 ```
 
@@ -400,7 +403,7 @@ sequenceDiagram
     UI-->>U: one column per month stacked by file type, column height equal to total surviving lines
     U->>UI: switch to yearly or to authors
     UI->>UI: select the same precomputed view the line chart uses
-    UI-->>U: redrawn columns, ten largest plus others, the incomplete last year marked
+    UI-->>U: redrawn columns, the ten D5 series plus others, the incomplete last year marked
     Note over U,UI: Postcondition: both charts show the same figures for the same view
 ```
 
@@ -535,10 +538,10 @@ sequenceDiagram
 
 ## 7. Deployment view
 
-`lcc` runs as one short-lived Node 24 process on the team lead's own machine, started from a terminal. It has no server, no replicas and no scheduler. The package is `private`, so it is installed from source: clone the tool, `npm ci`, `npm run build`, then run the `lcc` bin, for example through `npm link`. Its runtime dependencies are `chart.js`, whose UMD file is read at render time (repo ADR-0004), and `ignore` (ADR-0004). The machine needs `git` on PATH. The process spawns up to *jobs* `git` child processes at a time for blame; the default is the number of available CPUs (§8). It writes exactly one file the team lead sees, the report, outside the analysed repository; besides that it creates only an empty temporary folder in the system temporary directory, removed at the end of the run (§8).
+`lcc` runs as one short-lived Node 24 process on the team lead's own machine, started from a terminal. It has no server, no replicas and no scheduler. The package is `private`, so it is installed from source: clone the tool, `npm ci`, `npm run build`, then run the `lcc` bin, for example through `npm link`. Its runtime dependencies are `chart.js`, whose UMD file is read at render time (repo ADR-0004), and `ignore` (ADR-0004). The machine needs `git` on PATH. The process spawns up to *jobs* `git` child processes at a time for blame; the default is the number of available CPUs (§8). It writes exactly one file the team lead sees, the report, outside the analysed repository; besides that it creates only temporary folders in the system temporary directory (the empty work tree, and a folder holding the committed `blame.ignoreRevsFile` copies when the repository configures any) and one temporary file beside the report, all removed at the end of the run (§8).
 
 **Monitoring:**
-- Progress on stderr: one line naming the phase and done/total counts (sample points, paths to blame), refreshed at least every 10 s (spec §6). The final report path goes to stdout.
+- Progress on stderr: one line naming the phase, with done/total counts (sample points, paths to blame) in the sampling phase, refreshed at least every 10 s (spec §6; contracts/cli.md §5). The final report path goes to stdout.
 - Failures print one `lcc: …` line on stderr with a mapped exit code. `--verbose` adds the stack of an unexpected error and per-phase timings.
 - There is no telemetry, because the tool has no network access.
 
@@ -553,10 +556,10 @@ sequenceDiagram
 |---|---|---|
 | Error handling | Every expected failure is `new AppError(code, message)`, with one stderr line naming the file, pattern, address or location and the reason. New codes cover usage, configuration file, ignore pattern, alias conflict, git missing, git too old (naming the found and the required version), not an analysable clone (not a clone, bare, no commits), incomplete clone (shallow, partial), output inside the repository, permission denied (read or write), git command failed, and internal totals mismatch. Exit-code numbers are part of the CLI contract, fixed by `api` in `contracts/cli.md` | `src/shared/errors.ts`; CLAUDE.md §Conventions |
 | Fail-closed order | Preflight runs before any history is read, cheapest first: arguments → configuration file → ignore patterns and alias list → `git` reachable → `git` version at least the supported minimum → repository root, bare, empty, shallow, partial → output location outside the repository and writable. The first failure stops the run | `src/pipeline` (ADR-0005), §4 choice 5 |
-| Temporary files | Two kinds, never inside the analysed repository: one empty temporary folder in the operating system's temporary directory, used as the empty work tree for the identity pass (ADR-0003) and the binary check, created once per run; and the report's temporary file next to the target. Both are removed when the run ends, on success or failure | `src/git`, `src/report` |
+| Temporary files | Three kinds, never inside the analysed repository: one empty temporary folder in the operating system's temporary directory, used as the empty work tree for the identity pass (ADR-0003) and the binary check (it also holds the binary check's shadow git directory), created once per run; a second temporary folder holding the committed copies of the `blame.ignoreRevsFile` files, only when the repository configures any; and the report's temporary file next to the target (`.lcc-<16 hex>.tmp`, fixed length). All are removed when the run ends, on success, failure or interrupt, and none is created after that | `src/git`, `src/cli`, `src/report` |
 | Report write | Render completely in memory, write a temporary file in the target folder, rename it over the target; on any failure remove the temporary file and leave the target untouched (AC-02, AC-02b) | `src/report` |
-| Git process isolation | Argument arrays only, never a shell. The environment switches off the team lead's global and system configuration (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`, as in `test/helpers/tempRepo.ts`), turns optional locks off, disables lazy fetching (a second guard after the partial-clone refusal), and passes `-c core.fsmonitor=false`. Only read-only plumbing runs (repository probes, rev-list, log, ls-tree, diff with `--no-textconv --no-ext-diff`, blame, cat-file); nothing that runs hooks. The repository's own local configuration still applies (spec §1) | `src/git` |
-| Counted entries | Regular files only, by tree mode (no symlinks, no submodules). Large-file-storage pointers are found by probing only small blobs for the pointer header. Binary files are those git's own numstat marks as binary, evaluated only for new or changed paths. That check runs with an empty work tree and the attribute source pinned to the sample point's commit (`--attr-source` / `GIT_ATTR_SOURCE`), so only committed `.gitattributes` affect it, never uncommitted edits (AC-21). Ignore patterns go through one case-sensitive matcher (ADR-0004). Blank lines count | `src/analysis`, `src/git` |
+| Git process isolation | Argument arrays only, never a shell. The environment switches off the team lead's global and system configuration (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`, as in `test/helpers/tempRepo.ts`) and the personal and system attribute files (`XDG_CONFIG_HOME=/dev/null`, `GIT_ATTR_NOSYSTEM=1`), turns optional locks off, disables lazy fetching (a second guard after the partial-clone refusal), and passes `-c core.fsmonitor=false`. Only read-only plumbing runs (repository probes, rev-list, log, ls-tree, diff with `--no-textconv --no-ext-diff`, blame, cat-file); nothing that runs hooks. The repository's own local configuration still applies (spec §1), with two exceptions: its attribute sources (`.git/info/attributes`, a local `core.attributesFile`) never reach the binary check, and `blame.ignoreRevsFile` is honoured only through the files' committed copies (contracts/cli.md §8) | `src/git` |
+| Counted entries | Regular files only, by tree mode (no symlinks, no submodules). Large-file-storage pointers are found by probing only small blobs for the pointer header. Binary files are those git's own numstat marks as binary, evaluated only for new or changed paths. That check runs with an empty work tree and the attribute source pinned to the sample point's commit (`--attr-source` / `GIT_ATTR_SOURCE`), so only committed `.gitattributes` affect it, never uncommitted edits (AC-21). It runs against a shadow git directory that reads the repository's objects through `objects/info/alternates` and holds no configuration or `info/`, with `core.attributesFile` set to the null device, so `.git/info/attributes` and a repository-local `core.attributesFile` never apply either (review G-06). A path whose name is not valid UTF-8 is skipped and counted, never blamed (AC-05). Ignore patterns go through one case-sensitive matcher (ADR-0004). Blank lines count | `src/analysis`, `src/git` |
 | Identity / IDs | No generated IDs. Identity is commit SHA, path, and author key = lower-cased email after mailmap (pinned to the checked-out commit) and alias list (ADR-0003) | §4, ADR-0003 |
 | Time | Sample points use each commit's committer date in UTC; a month runs from the first instant of its UTC calendar month to the last. No clock is read in `analysis`, and the report carries no run timestamp | `src/analysis` |
 | Determinism | Same clone gives the same report: personal git settings are off, ordering is "largest first, ties by key ascending", numbers use one fixed format (not the system locale), and nothing time-of-run enters the report | §4 choice 6 |

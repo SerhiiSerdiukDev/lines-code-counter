@@ -26,8 +26,9 @@ feature_size: "L"
 | Analysed repository (local clone) | read only, never written | git object store via the system `git` CLI | git itself | the team lead's clone |
 | Configuration file | read when its path is passed | JSON ([ADR-0007](./adr/0007-use-a-json-configuration-file.md)): ignore patterns and alias list | `src/config`; the field-level contract is fixed by `api` (`contracts/cli.md`) | the team lead's file |
 | Report file | the only write, atomic (temp file + rename), outside the repository | one self-contained HTML file with an embedded `<script type="application/json">` report model ([ADR-0006](./adr/0006-precompute-every-chart-view-in-the-analysis-core.md), repo ADR-0004) | `src/analysis` (model) → `src/report` (rendering) | overwritten on each run |
-| Temporary folder (empty work tree) | created and removed once per run | empty directory in the OS temp dir | `src/git` | one run |
-| Report temp file | created next to the target, renamed or removed | HTML | `src/report` | one run |
+| Temporary folder (empty work tree) | created and removed once per run | empty directory in the OS temp dir; it also holds the binary check's shadow git directory (sad.md §8 Counted entries) | `src/git` | one run |
+| Temporary folder (pinned ignore-revs copies) | created and removed once per run, only when the repository configures `blame.ignoreRevsFile` | directory in the OS temp dir holding the committed copy of each configured file, `0600` | `src/git` (written), `src/cli` (created and removed) | one run |
+| Report temp file | created next to the target as `.lcc-<16 hex>.tmp`, renamed or removed | HTML | `src/report` | one run |
 
 Nothing is kept between runs. Reusing blame results across runs is a roadmap step 6 lever. If it is
 built, repo ADR-0003 calls it «a cache, not a datastore». It would be a new design decision, and
@@ -112,7 +113,7 @@ There are no tables. Shared value types (`CommitSha`, `RelPath`, `AuthorKey`) li
 
 | Field | Type | Constraints | Notes |
 |---|---|---|---|
-| `path` | `RelPath` | unique within a sample point | regular files only; ignored, binary, LFS-pointer, submodule and symlink entries are excluded (§8 Counted entries) |
+| `path` | `RelPath` | unique within a sample point, valid UTF-8 | regular files only; ignored, binary, LFS-pointer, submodule and symlink entries are excluded (§8 Counted entries); a path whose name is not valid UTF-8 is excluded too and counted in the report model's `invalidNamesSkipped` (AC-05) |
 | `fileType` | string | | from the path (AC-03) |
 
 ### `line_count` (owned by: sample point)
