@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
@@ -79,6 +79,28 @@ describe('lcc end to end (built CLI)', () => {
     expect(res.stdout).toBe('');
     expect(res.stderr).toBe('lcc: git was not found on PATH; install git and make sure the git command is reachable\n');
     expect(existsSync(join(out, 'nogit.html'))).toBe(false);
+  });
+
+  it('stops with PERMISSION_DENIED (exit 11) when the OS temp folder cannot be used (review H-07)', () => {
+    const missing = join(out, 'no-such-tmp');
+    const res = lcc(['-o', join(out, 'notmp.html'), repo.dir], { ...process.env, TMPDIR: missing });
+    expect(res.stderr).toMatch(new RegExp(`^lcc: cannot write ${JSON.stringify(missing).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}: [^\n]+\n$`));
+    expect(res.status).toBe(11);
+    expect(res.stdout).toBe('');
+    expect(existsSync(join(out, 'notmp.html'))).toBe(false);
+  });
+
+  it.skipIf(process.getuid?.() === 0)('stops with PERMISSION_DENIED when the OS temp folder is not writable (review H-07; skipped as root)', () => {
+    const locked = join(out, 'locked-tmp');
+    mkdirSync(locked, { mode: 0o555 });
+    try {
+      const res = lcc(['-o', join(out, 'lockedtmp.html'), repo.dir], { ...process.env, TMPDIR: locked });
+      expect(res.stderr).toMatch(/^lcc: cannot write "[^\n]*locked-tmp": permission denied\n$/);
+      expect(res.status).toBe(11);
+      expect(existsSync(join(out, 'lockedtmp.html'))).toBe(false);
+    } finally {
+      chmodSync(locked, 0o755);
+    }
   });
 
   it('refuses to write into the analysed repository and writes no report anywhere (AC-02c)', () => {

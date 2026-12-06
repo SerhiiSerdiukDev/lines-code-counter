@@ -57,7 +57,7 @@
 | [T47](./t47-binary-shadow-keeps-local-binary-keys-per-run.md) | Keep the repository-local binary keys in the shadow config, and hold the shadow per run instead of in a module cache | infra | Serhii Serdiuk | M | T46 | done | COMMIT |
 | [T48](./t48-count-invalid-names-across-sample-points.md) | Count non-UTF-8 names skipped at any sample point, not only at HEAD | app | Serhii Serdiuk | M | — | done | COMMIT |
 | [T49](./t49-repository-probe-corrupt-head-and-non-permission-errors.md) | Tell a corrupt HEAD from an unborn one, and report only EACCES/EPERM as permission denied in the location probe | infra | Serhii Serdiuk | S | T47 | done | COMMIT |
-| [T50](./t50-unusable-temp-directory-is-permission-denied.md) | Map a temp folder that cannot be created to PERMISSION_DENIED (exit 11) | infra | Serhii Serdiuk | S | T49 | todo | — |
+| [T50](./t50-unusable-temp-directory-is-permission-denied.md) | Map a temp folder that cannot be created to PERMISSION_DENIED (exit 11) | infra | Serhii Serdiuk | S | T49 | done | COMMIT |
 | [T51](./t51-touched-paths-names-with-newline-or-bom.md) | Prove touchedPaths keeps names that start with a newline or a byte-order mark | tests | Serhii Serdiuk | S | — | todo | — |
 | [T52](./t52-cli-proof-gaps-and-december-value.md) | Close the remaining proof gaps: internal error, git too old, usage errors, single commit, progress format, and the December value | tests | Serhii Serdiuk | M | T50 | todo | — |
 | [T53](./t53-cadence-test-needs-the-heartbeat.md) | Make the cadence test fail when the progress heartbeat is lost | tests | Serhii Serdiuk | S | — | todo | — |

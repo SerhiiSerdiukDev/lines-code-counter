@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 
 import { AppError } from '../shared/errors.js';
 import { quoteForTerminal } from '../shared/quote.js';
+import { writeReason } from '../shared/writeReason.js';
 
 /** Temp files written but not yet renamed; removed on interrupt. */
 const pending = new Set<string>();
@@ -26,14 +27,6 @@ export function removePendingTemps(): void {
   }
 }
 
-function reasonOf(err: unknown): string {
-  const code = (err as NodeJS.ErrnoException).code;
-  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') return 'permission denied';
-  if (code === 'ENOENT') return 'the folder does not exist';
-  if (code === 'ENOSPC') return 'no space left on the device';
-  return code ?? (err instanceof Error ? err.message : String(err));
-}
-
 /** A new report is private to its owner; a replaced one keeps its mode (review F-16). */
 const NEW_REPORT_MODE = 0o600;
 const TEMP_ATTEMPTS = 5;
@@ -48,7 +41,7 @@ export function writeError(dir: string, path: string, err: unknown): unknown {
   if (code === 'EFBIG') return cannotWrite(path, 'the file is too large');
   if (code === 'EDQUOT') return cannotWrite(dir, 'the disk quota is exceeded');
   if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS' || code === 'ENOENT' || code === 'ENOSPC') {
-    return cannotWrite(dir, reasonOf(err));
+    return cannotWrite(dir, writeReason(err));
   }
   return err;
 }
@@ -103,7 +96,7 @@ export function createOutputAdapter(): OutputAdapter {
         await access(dir, constants.W_OK | constants.X_OK);
         return undefined;
       } catch (err) {
-        return reasonOf(err);
+        return writeReason(err);
       }
     },
 

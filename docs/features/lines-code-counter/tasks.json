@@ -1077,7 +1077,7 @@
         "docs/features/lines-code-counter/contracts/cli.md"
       ],
       "file": "docs/features/lines-code-counter/tasks/t50-unusable-temp-directory-is-permission-denied.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T51",
