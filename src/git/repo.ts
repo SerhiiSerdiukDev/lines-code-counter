@@ -49,11 +49,24 @@ export function probeFailure(path: string, detail: string): AppError {
   return notAnalysable(path, `git could not read it: ${detail}`);
 }
 
-/** `path` if this user cannot access it with `mode`; a missing path is not reported here. */
-async function lockedPath(path: string, mode: number): Promise<string | undefined> {
+/** Whether an error means this user lacks permission, not that the path is missing or of the wrong kind. */
+const isPermissionError = (err: NodeJS.ErrnoException): boolean => err.code === 'EACCES' || err.code === 'EPERM';
+
+/**
+ * `path` if this user is refused access to it with `mode`. A missing path, or one that is not a
+ * folder where one is expected (or is one where a file is expected), is not reported here: git
+ * then says "not a git repository" and that is the reason given (review H-08).
+ */
+async function lockedPath(path: string, mode: number, folder: boolean): Promise<string | undefined> {
+  const kind = await stat(path).then(
+    (s) => (s.isDirectory() === folder ? 'expected' : 'other'),
+    (err: NodeJS.ErrnoException) => (isPermissionError(err) ? 'locked' : 'other'),
+  );
+  if (kind === 'locked') return path;
+  if (kind === 'other') return undefined;
   return access(path, mode).then(
     () => undefined,
-    (err: NodeJS.ErrnoException) => (err.code === 'ENOENT' ? undefined : path),
+    (err: NodeJS.ErrnoException) => (isPermissionError(err) ? path : undefined),
   );
 }
 
@@ -80,20 +93,20 @@ async function unreadableGitDir(path: string): Promise<string | undefined> {
     );
     if (kind === 'locked') return entry;
     if (kind !== undefined) {
-      const locked = await lockedPath(entry, kind === 'dir' ? dirMode : constants.R_OK);
+      const locked = await lockedPath(entry, kind === 'dir' ? dirMode : constants.R_OK, kind === 'dir');
       if (locked !== undefined) return locked;
       const gitDir = kind === 'dir' ? entry : await pointer(entry, 'gitdir:', dir);
       if (gitDir === undefined) return undefined;
       const commonDir = (await pointer(join(gitDir, 'commondir'), '', gitDir)) ?? gitDir;
-      const parts: [string, number][] = [
-        [gitDir, dirMode],
-        [join(gitDir, 'HEAD'), constants.R_OK],
-        [commonDir, dirMode],
-        [join(commonDir, 'objects'), dirMode],
-        [join(commonDir, 'refs'), dirMode],
+      const parts: [string, number, boolean][] = [
+        [gitDir, dirMode, true],
+        [join(gitDir, 'HEAD'), constants.R_OK, false],
+        [commonDir, dirMode, true],
+        [join(commonDir, 'objects'), dirMode, true],
+        [join(commonDir, 'refs'), dirMode, true],
       ];
-      for (const [part, mode] of parts) {
-        const lockedPart = await lockedPath(part, mode);
+      for (const [part, mode, folder] of parts) {
+        const lockedPart = await lockedPath(part, mode, folder);
         if (lockedPart !== undefined) return lockedPart;
       }
       return undefined;
@@ -143,7 +156,14 @@ export async function probeRepository(path: string): Promise<RepositoryInfo> {
   const [root = '', gitDir = '', commonDir = '', shallow = ''] = located;
 
   const headSha = (await git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], [1])).trim();
-  if (headSha === '') throw notAClone('the repository has no commits');
+  if (headSha === '') {
+    // "No commits" only for an unborn HEAD; a HEAD naming a missing or broken object is git
+    // failing to read the repository (review H-06).
+    const named = (await git(['rev-parse', '--verify', '--quiet', 'HEAD'], [1])).trim();
+    if (named === '') throw notAClone('the repository has no commits');
+    const type = (await git(['cat-file', '-t', named]).catch(failed)).trim();
+    throw notAClone(`git could not read it: HEAD names a ${type}, not a commit`);
+  }
 
   const incomplete = (kind: string, how: string): AppError =>
     new AppError(

@@ -1059,7 +1059,7 @@
         "test/integration/git/repo.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t49-repository-probe-corrupt-head-and-non-permission-errors.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T50",

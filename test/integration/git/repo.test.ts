@@ -103,6 +103,30 @@ describe('git/repo — probeRepository', () => {
     expect(err.message).toBe(`${q(empty)} is not an analysable clone: the repository has no commits`);
   });
 
+  it('says git could not read a HEAD whose commit object is missing, not "no commits" (review H-06)', async () => {
+    const broken = join(scratch, 'missing-head-object');
+    git(scratch, ['init', '--quiet', broken]);
+    writeFileSync(join(broken, 'a.txt'), 'a\n');
+    git(broken, ['add', 'a.txt']);
+    git(broken, ['-c', 'user.name=T', '-c', 'user.email=t@example.test', 'commit', '--quiet', '-m', 'one']);
+    const sha = git(broken, ['rev-parse', 'HEAD']).trim();
+    rmSync(join(broken, '.git', 'objects', sha.slice(0, 2), sha.slice(2)));
+    const err = await rejection(probeRepository(broken));
+    expect(err.code).toBe('NOT_A_CLONE');
+    expect(err.message.startsWith(`${q(broken)} is not an analysable clone: git could not read it: `)).toBe(true);
+    expect(err.message).not.toContain('no commits');
+  });
+
+  it('says "not inside a git repository" for a .git file pointing at a regular file, not permission denied (review H-08)', async () => {
+    const odd = join(scratch, 'gitfile-to-file');
+    mkdirSync(odd);
+    writeFileSync(join(odd, 'notadir'), 'just a file\n', { mode: 0o644 });
+    writeFileSync(join(odd, '.git'), 'gitdir: notadir\n');
+    const err = await rejection(probeRepository(odd));
+    expect(err.code).toBe('NOT_A_CLONE');
+    expect(err.message).toMatch(/is not an analysable clone: /);
+  });
+
   it('rejects a shallow clone with how to complete it (AC-18)', async () => {
     const shallow = join(scratch, 'shallow');
     git(scratch, ['clone', '--quiet', '--depth', '1', `file://${repo.dir}`, shallow]);
