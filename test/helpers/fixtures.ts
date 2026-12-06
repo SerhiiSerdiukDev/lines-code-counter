@@ -14,9 +14,10 @@ export const SHARED: Author = { name: 'Shared Box', email: 'd@example.test' };
 export const NEWLINE_NAME = 'src/\nnl.ts';
 export const BOM_NAME = '\ufeffbom.ts';
 
-/** The alias list the fidelity runs pass with --config. */
+/** The alias list the fidelity runs pass with --config. Its name is used by no commit (review G-13). */
+export const ALIAS_NAME = 'Other Person (alias)';
 export const FIDELITY_CONFIG = {
-  aliases: [{ name: 'Other User', emails: ['b@example.test', 'c@example.test', 'd@example.test'] }],
+  aliases: [{ name: ALIAS_NAME, emails: ['b@example.test', 'c@example.test', 'd@example.test'] }],
 };
 
 /** Runs git in the repo as `author` at `date`, isolated from personal configuration. */

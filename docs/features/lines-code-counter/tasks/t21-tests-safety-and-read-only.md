@@ -4,7 +4,7 @@ title: "Prove the run is safe: repository unchanged on every path, existing repo
 layer: "tests"
 deps: ["T19"]
 blocks: []
-acs: ["AC-01", "AC-02b", "AC-07", "AC-16b", "AC-19", "AC-21"]
+acs: ["AC-01", "AC-02b", "AC-02c", "AC-07", "AC-15", "AC-16b", "AC-19", "AC-21"]
 files_hint: ["test/integration/safety/", "test/helpers/repoState.ts"]
 owner: "Serhii Serdiuk"
 estimate: "M"
@@ -94,6 +94,22 @@ No DB changes.
 > **Then** the existing file at that location is left exactly as it was
 >
 > — `spec.md §5, AC-02b, verbatim` · full text: [spec.md](../spec.md)
+
+### AC-02c — domain invariant
+
+> **Given** a team lead who chooses an output location inside the analysed repository, or runs the tool from inside it without choosing one
+> **When** the team lead runs the tool
+> **Then** the tool stops before analysing, explains that it never writes into the analysed repository and asks for an output location outside it, and writes no report
+>
+> — `spec.md §5, AC-02c, verbatim` · full text: [spec.md](../spec.md)
+
+### AC-15 — error
+
+> **Given** an alias list that maps the same email address to two different people
+> **When** the team lead runs the tool
+> **Then** the tool stops before analysing anything, names the conflicting address and both people it was mapped to, and writes no report
+>
+> — `spec.md §5, AC-15, verbatim` · full text: [spec.md](../spec.md)
 
 ### AC-16b — happy path
 

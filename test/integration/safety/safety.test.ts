@@ -85,7 +85,11 @@ describe('read-only to the analysed repository on every path (AC-21, AC-02b)', (
   it('alias conflict (exit 5)', () => {
     const config = join(work, 'conflict.json');
     writeFileSync(config, JSON.stringify({ aliases: [{ name: 'A', emails: ['x@example.test'] }, { name: 'B', emails: ['X@example.test'] }] }));
-    check(['-o', report(), '-c', config, repo.dir], 5, /^lcc: alias list in ".*" maps "x@example\.test" to two people/);
+    check(
+      ['-o', report(), '-c', config, repo.dir],
+      5,
+      /^lcc: alias list in ".*conflict\.json" maps "x@example\.test" to two people: "A" \(aliases\[0\]\) and "B" \(aliases\[1\]\)\n$/,
+    );
   });
 
   it('output inside the repository (exit 10)', () => {
@@ -152,6 +156,18 @@ describe('every US-08 stop on the built CLI: one line, no report, target untouch
     const config = join(work, 'bad.json');
     writeFileSync(config, '{"bogus": 1}');
     stop(origin.dir, ['-c', config], 3, /^lcc: configuration file ".*bad\.json": unknown key "bogus"\n$/);
+  });
+
+  it('a missing folder (exit 8)', () => {
+    const missing = join(work, 'nope');
+    writeFileSync(report(), EXISTING);
+    const res = lccIn(work, ['-o', report(), missing]);
+    expect(res.stderr).toMatch(/^lcc: ".*nope" is not an analysable clone: the folder does not exist\n$/);
+    expect(res.status).toBe(8);
+    expect(res.stdout).toBe('');
+    expect(readFileSync(report(), 'utf8')).toBe(EXISTING);
+    expect(existsSync(missing)).toBe(false);
+    expect(tempsIn(work)).toEqual([]);
   });
 
   it('a plain folder, a bare repository and a repository with no commits (exit 8)', () => {

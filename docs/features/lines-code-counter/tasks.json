@@ -392,7 +392,6 @@
       "acs": [
         "AC-02",
         "AC-02b",
-        "AC-02c",
         "AC-19"
       ],
       "dod": "Tests prove the synthetic 72×100×50 report is ≤ 5 MB, an existing report is replaced atomically with replaced=true (AC-02), a failed write leaves it byte-identical with no temp file (AC-02b), and an unwritable folder is named (AC-19).",
@@ -420,6 +419,7 @@
       "acs": [
         "AC-01",
         "AC-02",
+        "AC-02c",
         "AC-17b",
         "AC-20"
       ],
@@ -473,7 +473,9 @@
       "acs": [
         "AC-01",
         "AC-02b",
+        "AC-02c",
         "AC-07",
+        "AC-15",
         "AC-16b",
         "AC-19",
         "AC-21"
@@ -936,7 +938,7 @@
         "docs/features/lines-code-counter/tasks/"
       ],
       "file": "docs/features/lines-code-counter/tasks/t43-end-to-end-proof-gaps.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T44",

@@ -4,7 +4,7 @@ title: "Wire main.ts: adapters, preflight, run, progress printing, result lines 
 layer: "wiring"
 deps: ["T4", "T10", "T11", "T12", "T14", "T18"]
 blocks: ["T20", "T21", "T22"]
-acs: ["AC-01", "AC-02", "AC-17b", "AC-20"]
+acs: ["AC-01", "AC-02", "AC-02c", "AC-17b", "AC-20"]
 files_hint: ["src/cli/main.ts", "src/cli/progressPrinter.ts", "src/cli/index.ts", "src/config/index.ts", "src/git/index.ts", "src/analysis/index.ts", "src/report/index.ts", "src/pipeline/index.ts", "test/integration/cli.run.test.ts", "test/integration/cli.smoke.test.ts", "CLAUDE.md", "docs/architecture-map.md"]
 owner: "Serhii Serdiuk"
 estimate: "M"
@@ -109,6 +109,14 @@ No DB changes.
 > **Then** the tool replaces that file with the new report and says it did so
 >
 > — `spec.md §5, AC-02, verbatim` · full text: [spec.md](../spec.md)
+
+### AC-02c — domain invariant
+
+> **Given** a team lead who chooses an output location inside the analysed repository, or runs the tool from inside it without choosing one
+> **When** the team lead runs the tool
+> **Then** the tool stops before analysing, explains that it never writes into the analysed repository and asks for an output location outside it, and writes no report
+>
+> — `spec.md §5, AC-02c, verbatim` · full text: [spec.md](../spec.md)
 
 ### AC-17b — happy path
 

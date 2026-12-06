@@ -1,11 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { cliEntry } from '../helpers/buildCli.js';
+import { snapshotRepoState } from '../helpers/repoState.js';
 import { createTempRepo, type TempRepo } from '../helpers/tempRepo.js';
 
 const ada = { name: 'Test User', email: 'tu@example.test' };
@@ -80,10 +81,16 @@ describe('lcc end to end (built CLI)', () => {
     expect(existsSync(join(out, 'nogit.html'))).toBe(false);
   });
 
-  it('refuses to write into the analysed repository (AC-02c)', () => {
+  it('refuses to write into the analysed repository and writes no report anywhere (AC-02c)', () => {
+    const before = snapshotRepoState(repo.dir);
+    const outBefore = readdirSync(out);
     const res = lcc([repo.dir], process.env, repo.dir);
     expect(res.status).toBe(10);
     expect(res.stderr).toMatch(/^lcc: ".*" is inside the analysed repository ".*"; lcc never writes into it\. Choose a location outside it with --output\n$/);
+    expect(res.stdout).toBe('');
+    expect(existsSync(join(repo.dir, `${basename(repo.dir)}-lcc.html`))).toBe(false);
+    expect(snapshotRepoState(repo.dir)).toEqual(before);
+    expect(readdirSync(out)).toEqual(outBefore);
   });
 
   it('leaves no temporary folder behind, after success and after a failure mid-run (review G-05)', () => {
