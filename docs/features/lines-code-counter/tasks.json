@@ -910,7 +910,7 @@
         "test/browser/report.browser.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t42-inertness-after-every-browser-test.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T43",

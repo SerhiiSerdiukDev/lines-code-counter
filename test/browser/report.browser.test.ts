@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { chromium, type Browser, type Page } from 'playwright-core';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { cliEntry } from '../helpers/buildCli.js';
 import { buildInjectionClone, buildManyAuthorsRepo, buildNothingCountedRepo, buildSameNameRepo, INJECTION } from '../helpers/fixtures.js';
@@ -99,6 +99,18 @@ async function open(file: string, waitForCharts = true): Promise<{ page: Page; s
   return { page, seen };
 }
 
+/**
+ * Asserts the page stayed inert since the last check: no CSP violation, page or console error,
+ * outgoing request or dialog. Then clears what was seen, so the next check covers only its own test.
+ * Runs after every test, before the next reload wipes the page's CSP record (review G-10).
+ */
+async function expectInert(page: Page, seen: Observed): Promise<void> {
+  const csp = await page.evaluate(() => (globalThis as unknown as PageGlobals).__csp.splice(0));
+  const observed = { csp, ...structuredClone(seen) };
+  for (const list of Object.values(seen) as string[][]) list.length = 0;
+  expect(observed).toEqual({ csp: [], external: [], consoleErrors: [], pageErrors: [], dialogs: [] });
+}
+
 function chart(page: Page, name: 'line' | 'stacked'): Promise<ChartState> {
   return page.evaluate((n) => {
     const { document, lccCharts } = globalThis as unknown as PageGlobals;
@@ -170,10 +182,14 @@ describe('report in a browser: charts and switches (AC-01, AC-08, AC-09b, AC-11,
     await page.context().close();
     repo.cleanup();
   });
-  // Every test starts from the default view, so each one runs alone (review F-21).
+  // Every test starts from the default view, so each one runs alone (review F-21), and is checked
+  // for inertness before the next reload (review G-10).
   beforeEach(async () => {
     await page.reload();
     await page.waitForFunction(() => 'lccCharts' in globalThis);
+  });
+  afterEach(async () => {
+    await expectInert(page, seen);
   });
 
   it('opens offline with zero outgoing requests, both tables and both charts drawn (AC-01)', async () => {
@@ -284,11 +300,8 @@ describe('report in a browser: charts and switches (AC-01, AC-08, AC-09b, AC-11,
     expect(new Set(items?.map((i) => `${i.stroke ?? ''} ${i.lineDash}`)).size).toBe(items?.length);
   });
 
-  it('logs no error and opens no dialog', async () => {
-    expect(seen.consoleErrors).toEqual([]);
-    expect(seen.pageErrors).toEqual([]);
-    expect(seen.dialogs).toEqual([]);
-    expect(await page.evaluate(() => (globalThis as unknown as PageGlobals).__csp)).toEqual([]);
+  it('logs no error and opens no dialog on a fresh load', async () => {
+    await expectInert(page, seen);
   });
 });
 

@@ -49,7 +49,7 @@
 | [T39](./t39-shut-out-repository-local-attributes.md) | Keep .git/info/attributes and a repository-local core.attributesFile from changing the figures | infra | Serhii Serdiuk | M | T38 | done | COMMIT |
 | [T40](./t40-fixed-length-temp-name.md) | Write the report through a fixed-length temp name and map ENAMETOOLONG, EDQUOT and EFBIG | infra | Serhii Serdiuk | S | — | done | COMMIT |
 | [T41](./t41-legend-dash-and-palette-contrast.md) | Show each line series' dash in the legend and replace the two faint palette colours | ui | Serhii Serdiuk | S | — | done | COMMIT |
-| [T42](./t42-inertness-after-every-browser-test.md) | Check every browser test for inertness, not only the first page load | tests | Serhii Serdiuk | S | T41 | todo | — |
+| [T42](./t42-inertness-after-every-browser-test.md) | Check every browser test for inertness, not only the first page load | tests | Serhii Serdiuk | S | T41 | done | COMMIT |
 | [T43](./t43-end-to-end-proof-gaps.md) | Close the end-to-end proof gaps for AC-02c, AC-13, AC-14, AC-15 and AC-17, and fix the AC claims | tests | Serhii Serdiuk | M | T38 | todo | — |
 | [T44](./t44-progress-cadence-measurement.md) | Measure the progress cadence on a slowed built-CLI run, opt-in and on a schedule | tests | Serhii Serdiuk | S | T43 | todo | — |
 | [T45](./t45-contract-and-document-alignment.md) | Bring cli.md, sad.md, data-model.md and test-plan.md in line with the follow-up behaviour | docs | Serhii Serdiuk | M | T35, T36, T37, T38, T39, T40, T41, T42, T43, T44 | todo | — |
