@@ -1127,7 +1127,7 @@
         "test/integration/progress/cadence.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t53-cadence-test-needs-the-heartbeat.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T54",

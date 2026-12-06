@@ -1,11 +1,12 @@
 /**
- * Progress cadence NFR (spec §6 "Progress feedback", review G-19): on a run slowed to about 25 s
- * by a `git` shim that delegates to the real git, a progress line appears at least every 10 s
- * after the 10 s mark. Opt-in (about 30 s): set LCC_CADENCE=1. CI runs it on a schedule
- * (.github/workflows/cadence.yml).
+ * Progress cadence NFR (spec §6 "Progress feedback", review G-19, H-16): on a run slowed to about
+ * 16 s by a `git` shim that delegates to the real git, plus one `blame` that stalls for 15 s after
+ * the 11 s mark, a progress line appears at least every 10 s after the 10 s mark. The stall is
+ * longer than the allowed gap, so only the heartbeat can keep the cadence. Opt-in (about 35 s):
+ * set LCC_CADENCE=1. CI runs it on a schedule (.github/workflows/cadence.yml).
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
@@ -15,7 +16,10 @@ import { cliEntry } from '../../helpers/buildCli.js';
 import { createTempRepo, type TempRepo } from '../../helpers/tempRepo.js';
 
 const ENABLED = process.env.LCC_CADENCE === '1';
-const TARGET_MS = 25_000;
+const TARGET_MS = 16_000;
+/** One git step longer than the allowed gap (review H-16). */
+const STALL_S = 15;
+const STALL_AFTER_S = 11;
 const START_MS = 10_000;
 const MAX_GAP_MS = 10_000;
 
@@ -79,10 +83,26 @@ describe.skipIf(!ENABLED)('progress cadence on a slowed built-CLI run (spec §6,
     const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
     const calls = join(work, 'calls');
     const delay = join(work, 'delay');
+    const start = join(work, 'start');
+    const stallOn = join(work, 'stall-on');
+    const stalled = join(work, 'stalled');
     const shim = join(bin, 'git');
     writeFileSync(
       shim,
-      `#!/bin/sh\necho x >> '${calls}'\nsleep "$(cat '${delay}')"\nexec '${realGit}' "$@"\n`,
+      [
+        '#!/bin/sh',
+        `echo x >> '${calls}'`,
+        'now=$(date +%s)',
+        `[ -f '${start}' ] || echo "$now" > '${start}'`,
+        `if [ -f '${stallOn}' ] && [ ! -f '${stalled}' ]; then`,
+        '  case " $* " in',
+        `    *" blame "*) if [ $((now - $(cat '${start}'))) -ge ${STALL_AFTER_S} ]; then : > '${stalled}'; sleep ${STALL_S}; fi ;;`,
+        '  esac',
+        'fi',
+        `sleep "$(cat '${delay}')"`,
+        `exec '${realGit}' "$@"`,
+        '',
+      ].join('\n'),
     );
     chmodSync(shim, 0o755);
 
@@ -94,9 +114,13 @@ describe.skipIf(!ENABLED)('progress cadence on a slowed built-CLI run (spec §6,
     const count = readFileSync(calls, 'utf8').split('\n').filter((l) => l !== '').length;
     expect(count).toBeGreaterThan(20);
     writeFileSync(delay, (TARGET_MS / count / 1000).toFixed(3));
+    rmSync(start);
+    writeFileSync(stallOn, '');
 
     const run = await timedRun(bin, repo.dir, join(work, 'slow.html'));
     expect(run.status, run.stderr).toBe(0);
+    // The long step really happened, so the check below cannot pass without the heartbeat.
+    expect(existsSync(stalled)).toBe(true);
     expect(run.exitAt).toBeGreaterThan(START_MS + MAX_GAP_MS);
     const marks = [START_MS, ...run.progressAt.filter((at) => at >= START_MS), run.exitAt];
     const gaps = marks.slice(1).map((at, i) => at - (marks[i] ?? 0));

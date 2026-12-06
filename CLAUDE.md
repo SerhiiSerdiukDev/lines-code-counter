@@ -13,7 +13,7 @@ and conventions): [`docs/architecture-map.md`](docs/architecture-map.md). Roadma
 | Build (`tsc` → `dist/`) | `npm run build` |
 | Test (vitest; builds the CLI first via globalSetup) | `npm test` |
 | Browser test of the report (headless Chromium via `playwright-core`; once: `npx playwright-core install --only-shell chromium`) | `npm run test:browser` |
-| Progress-cadence test (opt-in, ~40 s; weekly + on demand in `.github/workflows/cadence.yml`) | `LCC_CADENCE=1 npx vitest run --project default test/integration/progress` |
+| Progress-cadence test (opt-in, ~45 s; weekly + on demand in `.github/workflows/cadence.yml`) | `LCC_CADENCE=1 npx vitest run --project default test/integration/progress` |
 | Lint (eslint + typescript-eslint, typed) | `npm run lint` |
 | Typecheck / vet (`tsc --noEmit`) | `npm run typecheck` |
 | Run the CLI | `node dist/cli/main.js --version` (bin: `lcc`) |
