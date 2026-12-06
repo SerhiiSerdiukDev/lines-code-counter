@@ -862,7 +862,7 @@
         "test/integration/git/binary.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t39-shut-out-repository-local-attributes.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T40",
