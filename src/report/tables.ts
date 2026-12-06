@@ -73,8 +73,8 @@ export function renderSettings(model: ReportModel): string {
       : [
           `<p>${escapeHtml(
           model.invalidNamesSkipped === 1
-            ? '1 file skipped: its name is not valid UTF-8.'
-            : `${formatCount(model.invalidNamesSkipped)} files skipped: their names are not valid UTF-8.`,
+            ? '1 file skipped at one or more sample points: its name is not valid UTF-8.'
+            : `${formatCount(model.invalidNamesSkipped)} files skipped at one or more sample points: their names are not valid UTF-8.`,
           )}</p>`,
         ]),
     table({

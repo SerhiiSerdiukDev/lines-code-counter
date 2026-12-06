@@ -127,14 +127,15 @@ export async function runAnalysis(pre: PreflightResult, git: GitPort, settings: 
       const lfsBlobs = new Map<string, boolean>();
       let composition: Composition | undefined;
       let binaryExcluded = 0;
-      let invalidNamesSkipped = 0;
+      // Distinct names skipped at any sample point, not only at HEAD (review H-05).
+      const invalidNames = new Set<RelPath>();
 
       for (const [index, { month, sha }] of points.entries()) {
         const step = { done: index, total: points.length, unit: 'sample points' };
         if (sha !== prevSha || composition === undefined) {
           const listed = (await atPoint(month, sha, undefined, () => git.listTree(repo.root, sha))).filter(isRegular);
           const tree = listed.filter((e) => e.invalidName !== true);
-          invalidNamesSkipped = listed.length - tree.length;
+          for (const entry of listed) if (entry.invalidName === true) invalidNames.add(entry.path);
           const blobs = new Map(tree.map((e) => [e.path, e.blobSha]));
 
           // Binary judgement on each path's own content at this point: every path when the
@@ -198,7 +199,7 @@ export async function runAnalysis(pre: PreflightResult, git: GitPort, settings: 
         prevSha = sha;
       }
       progress.report({ phase: 'sampling', counts: [{ done: points.length, total: points.length, unit: 'sample points' }] });
-      return { months, binaryExcluded, invalidNamesSkipped };
+      return { months, binaryExcluded, invalidNamesSkipped: invalidNames.size };
     });
 
     const head = sampled.months.at(-1)?.composition;

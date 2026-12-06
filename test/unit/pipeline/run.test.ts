@@ -106,6 +106,15 @@ describe('pipeline/run — runAnalysis (ADR-0002)', () => {
     expect(timings.map((t) => t.phase)).toEqual(['reading history', 'resolving authors', 'sampling']);
   });
 
+  it('counts distinct non-UTF-8 names skipped at any sample point, not only at HEAD (review H-05)', async () => {
+    const bad = (path: string): TreeEntryWithBlob => ({ path, mode: '100644', blobSha: `z-${path}`, invalidName: true });
+    const extra: Record<string, TreeEntryWithBlob[]> = { [C1]: [bad('caf\u00e9.txt'), bad('caf\u00e8.txt')], [C2]: [bad('caf\u00e9.txt')] };
+    const { git } = fakeGit({ listTree: (_root, sha) => Promise.resolve([...(TREES[sha] ?? []), ...(extra[sha] ?? [])]) });
+    const { model } = await runAnalysis(PRE, git, opts());
+    expect(model.invalidNamesSkipped).toBe(2);
+    expect(model.data.views.monthlyFileType.totals).toEqual([5, 11, 11, 11]);
+  });
+
   it('gives the same model whatever --jobs is', async () => {
     const one = await runAnalysis(PRE, fakeGit({}, true).git, opts(1));
     const many = await runAnalysis(PRE, fakeGit({}, true).git, opts(16));

@@ -271,6 +271,29 @@ export function buildLatin1NameRepo(): TempRepo {
   return repo;
 }
 
+/**
+ * Two files whose names are not valid UTF-8 (and decode to the same lossy text) exist only in
+ * 2024-02; HEAD (2024-03) has none (review H-05).
+ */
+export function buildPastLatin1NameRepo(): TempRepo {
+  const repo = createTempRepo();
+  commit(repo, TEST_USER, '2024-01-10T09:00:00Z', 'one', { 'a.ts': lines('a', 'b') });
+  const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: repo.dir, input: lines('x', 'y', 'z') }).toString().trim();
+  const listing = execFileSync('git', ['ls-tree', '-z', 'HEAD'], { cwd: repo.dir });
+  const entry = (last: number): Buffer =>
+    Buffer.concat([Buffer.from(`100644 blob ${blob}\t`), Buffer.from([0x63, 0x61, 0x66, last]), Buffer.from('.txt\0')]);
+  const tree = execFileSync('git', ['mktree', '-z'], { cwd: repo.dir, input: Buffer.concat([listing, entry(0xe8), entry(0xe9)]) })
+    .toString()
+    .trim();
+  const sha = gitAs(repo, TEST_USER, '2024-02-10T09:00:00Z', ['commit-tree', tree, '-p', 'HEAD', '-m', 'latin-1 names']);
+  repo.git(['update-ref', 'refs/heads/main', sha]);
+  repo.git(['reset', '--quiet', '--mixed']);
+  const head = gitAs(repo, TEST_USER, '2024-03-10T09:00:00Z', ['commit-tree', `${sha}~1^{tree}`, '-p', sha, '-m', 'drop them']);
+  repo.git(['update-ref', 'refs/heads/main', head]);
+  repo.git(['reset', '--quiet', '--mixed']);
+  return repo;
+}
+
 /** Two people named "Sam" with different addresses, and a real person named "Others" (review F-17). */
 export function buildSameNameRepo(): TempRepo {
   const repo = createTempRepo();

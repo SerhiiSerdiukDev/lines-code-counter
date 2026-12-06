@@ -121,8 +121,8 @@ describe('report/tables — run settings (AC-05, AC-06, AC-15b)', () => {
   });
 
   it('says how many files were skipped for a name that is not valid UTF-8 (review F-12)', () => {
-    expect(renderSettings(model({ invalidNamesSkipped: 1 }))).toContain('<p>1 file skipped: its name is not valid UTF-8.</p>');
-    expect(renderSettings(model({ invalidNamesSkipped: 1200 }))).toContain('<p>1,200 files skipped: their names are not valid UTF-8.</p>');
+    expect(renderSettings(model({ invalidNamesSkipped: 1 }))).toContain('<p>1 file skipped at one or more sample points: its name is not valid UTF-8.</p>');
+    expect(renderSettings(model({ invalidNamesSkipped: 1200 }))).toContain('<p>1,200 files skipped at one or more sample points: their names are not valid UTF-8.</p>');
   });
 
   it('renders no overrides section when there are none', () => {

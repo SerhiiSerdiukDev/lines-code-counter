@@ -113,7 +113,7 @@ There are no tables. Shared value types (`CommitSha`, `RelPath`, `AuthorKey`) li
 
 | Field | Type | Constraints | Notes |
 |---|---|---|---|
-| `path` | `RelPath` | unique within a sample point, valid UTF-8 | regular files only; ignored, binary, LFS-pointer, submodule and symlink entries are excluded (§8 Counted entries); a path whose name is not valid UTF-8 is excluded too and counted in the report model's `invalidNamesSkipped` (AC-05) |
+| `path` | `RelPath` | unique within a sample point, valid UTF-8 | regular files only; ignored, binary, LFS-pointer, submodule and symlink entries are excluded (§8 Counted entries); a path whose name is not valid UTF-8 is excluded too and counted, once per distinct name across every sample point, in the report model's `invalidNamesSkipped` (AC-05, review H-05) |
 | `fileType` | string | | from the path (AC-03) |
 
 ### `line_count` (owned by: sample point)

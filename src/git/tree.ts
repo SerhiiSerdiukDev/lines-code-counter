@@ -7,7 +7,7 @@ export interface GitTreeEntry {
   readonly mode: string;
   readonly blobSha: string;
   /**
-   * The name is not valid UTF-8 (review F-12): `path` is only a lossy rendering that git would not
+   * The name is not valid UTF-8 (review F-12): `path` is only a Latin-1 rendering that git would not
    * resolve, so the entry is never counted, only reported as skipped.
    */
   readonly invalidName?: true;
@@ -27,7 +27,8 @@ export async function listTree(root: string, sha: CommitSha): Promise<GitTreeEnt
       cwd: root,
       separator: '\0',
       onInvalidUtf8: (raw) => {
-        if (raw.length > 0) entries.push({ ...parse(raw.toString('utf8')), invalidName: true });
+        // Decoded as Latin-1, so distinct byte names stay distinct when they are counted (review H-05).
+        if (raw.length > 0) entries.push({ ...parse(raw.toString('latin1')), invalidName: true });
       },
     },
     (record) => {
