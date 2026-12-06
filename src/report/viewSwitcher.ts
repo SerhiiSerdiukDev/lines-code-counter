@@ -6,11 +6,13 @@
 export const VIEW_SWITCHER = `(function () {
   'use strict';
   var data = JSON.parse(document.getElementById('lcc-data').textContent);
-  // Paul Tol's colour-blind-safe "muted" scheme plus black; line series also vary their dash, so
-  // no two series differ by colour alone (review F-22).
-  var PALETTE = ['#332288', '#88ccee', '#44aa99', '#117733', '#999933', '#ddcc77', '#cc6677', '#882255', '#aa4499', '#000000'];
+  // Paul Tol's colour-blind-safe "muted" scheme plus black, with its three lightest colours
+  // darkened so every series, Others included, has at least 3:1 contrast on white (review G-09).
+  // Line series also vary their dash, shown in the legend too, so no two series differ by colour
+  // alone (review F-22).
+  var PALETTE = ['#332288', '#0077bb', '#228899', '#117733', '#999933', '#aa7700', '#cc6677', '#882255', '#aa4499', '#000000'];
   var DASHES = [[], [6, 3], [2, 2], [10, 3, 2, 3]];
-  var OTHERS = '#afb8c1';
+  var OTHERS = '#6e7781';
   var DIMENSION_NAMES = { fileType: 'file type', author: 'author' };
   var charts = {};
 
@@ -64,6 +66,9 @@ export const VIEW_SWITCHER = `(function () {
         maintainAspectRatio: false,
         animation: false,
         interaction: { mode: 'index', intersect: false },
+        plugins: type === 'line'
+          ? { legend: { labels: { usePointStyle: true, pointStyle: 'line', pointStyleWidth: 40 } } }
+          : {},
         scales: scales
       }
     });

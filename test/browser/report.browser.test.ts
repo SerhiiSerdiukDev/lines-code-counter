@@ -34,6 +34,7 @@ interface PageGlobals {
     {
       data: { labels: string[]; datasets: { label: string; data: number[]; borderColor: string; borderDash?: number[] }[] };
       options: { scales: { x?: { stacked?: boolean }; y?: { stacked?: boolean } } };
+      legend: { legendItems: { text: string; pointStyle?: string; lineDash?: number[]; strokeStyle?: string }[] };
     }
   >;
 }
@@ -266,6 +267,21 @@ describe('report in a browser: charts and switches (AC-01, AC-08, AC-09b, AC-11,
     const { styles } = await chart(page, 'line');
     expect(new Set(styles).size).toBe(styles.length);
     expect(new Set(styles.map((st) => st.split(' ')[1])).size).toBeGreaterThan(1);
+  });
+
+  it('shows each line series\' dash in the legend, not a filled box (review G-09)', async () => {
+    await click(page, 'line', 'data-dimension', 'author');
+    const items = await page.evaluate(() =>
+      (globalThis as unknown as PageGlobals).lccCharts.line?.legend.legendItems.map((i) => ({
+        pointStyle: i.pointStyle,
+        lineDash: JSON.stringify(i.lineDash ?? []),
+        stroke: i.strokeStyle,
+      })),
+    );
+    expect(items?.length).toBeGreaterThan(4);
+    for (const item of items ?? []) expect(item.pointStyle).toBe('line');
+    expect(new Set(items?.map((i) => i.lineDash)).size).toBeGreaterThan(1);
+    expect(new Set(items?.map((i) => `${i.stroke ?? ''} ${i.lineDash}`)).size).toBe(items?.length);
   });
 
   it('logs no error and opens no dialog', async () => {

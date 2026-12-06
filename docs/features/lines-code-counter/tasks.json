@@ -893,7 +893,7 @@
         "test/unit/report/viewSwitcher.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t41-legend-dash-and-palette-contrast.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T42",

@@ -73,6 +73,20 @@ describe('report/viewSwitcher — VIEW_SWITCHER', () => {
     expect(VIEW_SWITCHER).toMatch(/stacked:\s*true/);
   });
 
+  it('draws every series colour, Others included, at 3:1 contrast or more on white (WCAG 1.4.11, review G-09)', () => {
+    const luminance = (hex: string): number => {
+      const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const palette = /var PALETTE = \[([^\]]*)\]/.exec(VIEW_SWITCHER)?.[1]?.match(/#[0-9a-f]{6}/gi) ?? [];
+    const others = /var OTHERS = '(#[0-9a-f]{6})'/i.exec(VIEW_SWITCHER)?.[1] ?? '';
+    expect(palette).toHaveLength(10);
+    for (const colour of [...palette, others]) expect(1.05 / (luminance(colour) + 0.05), colour).toBeGreaterThanOrEqual(3);
+  });
+
   it('computes nothing an AC depends on: no sums or sorting', () => {
     expect(VIEW_SWITCHER).not.toMatch(/\.sort\(|\.reduce\(/);
   });

@@ -48,7 +48,7 @@
 | [T38](./t38-ignore-revs-all-values-and-settled-up-front.md) | Pin every configured ignore-revs file, resolve a committed symlink, and settle the pinning before the walk | infra | Serhii Serdiuk | M | T37 | done | COMMIT |
 | [T39](./t39-shut-out-repository-local-attributes.md) | Keep .git/info/attributes and a repository-local core.attributesFile from changing the figures | infra | Serhii Serdiuk | M | T38 | done | COMMIT |
 | [T40](./t40-fixed-length-temp-name.md) | Write the report through a fixed-length temp name and map ENAMETOOLONG, EDQUOT and EFBIG | infra | Serhii Serdiuk | S | — | done | COMMIT |
-| [T41](./t41-legend-dash-and-palette-contrast.md) | Show each line series' dash in the legend and replace the two faint palette colours | ui | Serhii Serdiuk | S | — | todo | — |
+| [T41](./t41-legend-dash-and-palette-contrast.md) | Show each line series' dash in the legend and replace the two faint palette colours | ui | Serhii Serdiuk | S | — | done | COMMIT |
 | [T42](./t42-inertness-after-every-browser-test.md) | Check every browser test for inertness, not only the first page load | tests | Serhii Serdiuk | S | T41 | todo | — |
 | [T43](./t43-end-to-end-proof-gaps.md) | Close the end-to-end proof gaps for AC-02c, AC-13, AC-14, AC-15 and AC-17, and fix the AC claims | tests | Serhii Serdiuk | M | T38 | todo | — |
 | [T44](./t44-progress-cadence-measurement.md) | Measure the progress cadence on a slowed built-CLI run, opt-in and on a schedule | tests | Serhii Serdiuk | S | T43 | todo | — |
