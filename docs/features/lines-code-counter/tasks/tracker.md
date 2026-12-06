@@ -43,7 +43,7 @@
 | [T33](./t33-browser-suite-and-chart-accessibility.md) | Make the browser suite order-independent, cover the missing switch paths and give the charts accessible labels | tests | Serhii Serdiuk | M | T25, T32 | done | COMMIT |
 | [T34](./t34-end-to-end-stops-and-traceability.md) | Run every US-08 stop on the built CLI with the read-only check, and close the AC-07 and git-minimum documentation gaps | tests | Serhii Serdiuk | M | T29, T31 | done | COMMIT |
 | [T35](./t35-re-blame-names-with-newline-or-bom.md) | Re-blame changed files whose names start with a newline or a byte-order mark | infra | Serhii Serdiuk | S | — | done | COMMIT |
-| [T36](./t36-spawn-sync-errors.md) | Map ENOTDIR and ELOOP thrown synchronously by spawn to GIT_MISSING | infra | Serhii Serdiuk | S | T35 | todo | — |
+| [T36](./t36-spawn-sync-errors.md) | Map ENOTDIR and ELOOP thrown synchronously by spawn to GIT_MISSING | infra | Serhii Serdiuk | S | T35 | done | COMMIT |
 | [T37](./t37-unreadable-locations-are-permission-denied.md) | Report a repository folder that cannot be entered and an unreadable HEAD, objects or refs as PERMISSION_DENIED | infra | Serhii Serdiuk | M | T36 | todo | — |
 | [T38](./t38-ignore-revs-all-values-and-settled-up-front.md) | Pin every configured ignore-revs file, resolve a committed symlink, and settle the pinning before the walk | infra | Serhii Serdiuk | M | T37 | todo | — |
 | [T39](./t39-shut-out-repository-local-attributes.md) | Keep .git/info/attributes and a repository-local core.attributesFile from changing the figures | infra | Serhii Serdiuk | M | T38 | todo | — |

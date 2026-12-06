@@ -1,11 +1,11 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { createPool } from '../../../src/git/pool.js';
-import { runGit, streamGit } from '../../../src/git/run.js';
+import { runGit, runGitBuffer, streamGit } from '../../../src/git/run.js';
 import { isAtLeast, MIN_GIT_VERSION, parseGitVersion, probeGitVersion } from '../../../src/git/version.js';
 import { AppError } from '../../../src/shared/errors.js';
 import { createTempRepo, type TempRepo } from '../../helpers/tempRepo.js';
@@ -60,6 +60,25 @@ describe('git/run — runGit and streamGit', () => {
       process.env.PATH = bin;
       expect((await rejection(runGit(['--version'], { cwd: repo.dir }))).code).toBe('GIT_MISSING');
       expect((await rejection(streamGit(['--version'], { cwd: repo.dir }, () => undefined))).code).toBe('GIT_MISSING');
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
+    }
+  });
+
+  it('raises GIT_MISSING when spawn throws ENOTDIR or ELOOP at once (AC-20, review G-03)', async () => {
+    const bin = mkdtempSync(join(tmpdir(), 'lcc-badpath-'));
+    try {
+      // PATH names a regular file: spawn throws ENOTDIR synchronously.
+      writeFileSync(join(bin, 'plain'), '');
+      // A `git` that is a symlink to itself: spawn throws ELOOP synchronously.
+      mkdirSync(join(bin, 'loop'));
+      symlinkSync(join(bin, 'loop', 'git'), join(bin, 'loop', 'git'));
+      for (const path of [join(bin, 'plain'), join(bin, 'loop')]) {
+        process.env.PATH = path;
+        expect((await rejection(runGit(['--version'], { cwd: repo.dir }))).code, path).toBe('GIT_MISSING');
+        expect((await rejection(streamGit(['--version'], { cwd: repo.dir }, () => undefined))).code, path).toBe('GIT_MISSING');
+        expect((await rejection(runGitBuffer(['--version'], { cwd: repo.dir }))).code, path).toBe('GIT_MISSING');
+      }
     } finally {
       rmSync(bin, { recursive: true, force: true });
     }

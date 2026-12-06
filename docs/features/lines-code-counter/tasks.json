@@ -802,7 +802,7 @@
         "test/integration/git/run.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t36-spawn-sync-errors.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T37",

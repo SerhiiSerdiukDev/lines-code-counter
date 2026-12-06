@@ -3,7 +3,7 @@
  * Every child runs with the team lead's global and system configuration off, inherited GIT_*
  * variables removed, optional locks off, lazy fetching off and fsmonitor off.
  */
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { devNull } from 'node:os';
 
 import { AppError, GitFailedError } from '../shared/errors.js';
@@ -73,6 +73,23 @@ function spawnError(err: NodeJS.ErrnoException): Error {
   return err.code !== undefined && CANNOT_START.has(err.code) ? gitMissing() : err;
 }
 
+/**
+ * Spawns git. Node throws some spawn failures (ENOTDIR, ELOOP) synchronously instead of emitting
+ * `error`, so those are caught here and rejected through `spawnError` too (review G-03).
+ */
+function startGit(
+  args: readonly string[],
+  opts: GitOptions,
+  reject: (err: Error) => void,
+): ChildProcessWithoutNullStreams | undefined {
+  try {
+    return spawn('git', args, { cwd: opts.cwd, env: isolatedEnv(opts.env), stdio: 'pipe' });
+  } catch (err) {
+    reject(spawnError(err as NodeJS.ErrnoException));
+    return undefined;
+  }
+}
+
 /** The git subcommand: the first argument that is neither an option nor the value of `-c`/`-C`. */
 export function subcommandOf(args: readonly string[]): string {
   for (let i = 0; i < args.length; i += 1) {
@@ -90,11 +107,8 @@ export function subcommandOf(args: readonly string[]): string {
 export function streamGit(args: readonly string[], opts: GitOptions, onLine: (line: string) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const fullArgs = opts.plain === true ? [...args] : [...ISOLATION_ARGS, ...args];
-    const child = spawn('git', fullArgs, {
-      cwd: opts.cwd,
-      env: isolatedEnv(opts.env),
-      stdio: 'pipe',
-    });
+    const child = startGit(fullArgs, opts, reject);
+    if (child === undefined) return;
     child.stdin.on('error', () => undefined); // a failing child reports through its exit code
     child.stdin.end(opts.input);
     let stderr = '';
@@ -174,11 +188,8 @@ export async function runGit(args: readonly string[], opts: GitOptions): Promise
 /** Runs git and returns stdout as raw bytes (for blob contents). */
 export function runGitBuffer(args: readonly string[], opts: GitOptions): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const child = spawn('git', [...ISOLATION_ARGS, ...args], {
-      cwd: opts.cwd,
-      env: isolatedEnv(opts.env),
-      stdio: 'pipe',
-    });
+    const child = startGit([...ISOLATION_ARGS, ...args], opts, reject);
+    if (child === undefined) return;
     const chunks: Buffer[] = [];
     let stderr = '';
     child.on('error', (err: NodeJS.ErrnoException) => {
