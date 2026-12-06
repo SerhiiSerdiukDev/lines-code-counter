@@ -4,9 +4,11 @@
  * variables removed, optional locks off, lazy fetching off and fsmonitor off.
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { accessSync, constants } from 'node:fs';
 import { devNull } from 'node:os';
 
 import { AppError, GitFailedError } from '../shared/errors.js';
+import { quoteForTerminal } from '../shared/quote.js';
 
 export { GitFailedError };
 
@@ -69,8 +71,24 @@ function firstLine(stderr: string): string {
 /** Spawn failures that mean the `git` on PATH cannot be started at all (AC-20, review F-04). */
 const CANNOT_START = new Set(['ENOENT', 'EACCES', 'ENOTDIR', 'ELOOP']);
 
-function spawnError(err: NodeJS.ErrnoException): Error {
-  return err.code !== undefined && CANNOT_START.has(err.code) ? gitMissing() : err;
+/**
+ * Node reports a working folder it cannot enter, or one that is gone, with the same codes as a
+ * missing binary, so GIT_MISSING is raised only when `cwd` is a folder this user can enter
+ * (review G-04).
+ */
+function spawnError(err: NodeJS.ErrnoException, cwd: string): Error {
+  if (err.code === undefined || !CANNOT_START.has(err.code)) return err;
+  try {
+    accessSync(cwd, constants.R_OK | constants.X_OK);
+  } catch (cwdErr) {
+    const code = (cwdErr as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') {
+      return new AppError('NOT_A_CLONE', `${quoteForTerminal(cwd)} is not an analysable clone: the folder does not exist`);
+    }
+    const reason = code === 'EACCES' || code === 'EPERM' ? 'permission denied' : (code ?? 'cannot be entered');
+    return new AppError('PERMISSION_DENIED', `cannot read ${quoteForTerminal(cwd)}: ${reason}`);
+  }
+  return gitMissing();
 }
 
 /**
@@ -85,7 +103,7 @@ function startGit(
   try {
     return spawn('git', args, { cwd: opts.cwd, env: isolatedEnv(opts.env), stdio: 'pipe' });
   } catch (err) {
-    reject(spawnError(err as NodeJS.ErrnoException));
+    reject(spawnError(err as NodeJS.ErrnoException, opts.cwd));
     return undefined;
   }
 }
@@ -120,7 +138,7 @@ export function streamGit(args: readonly string[], opts: GitOptions, onLine: (li
       reject(err);
     };
     child.on('error', (err: NodeJS.ErrnoException) => {
-      fail(spawnError(err));
+      fail(spawnError(err, opts.cwd));
     });
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', (chunk: string) => {
@@ -193,7 +211,7 @@ export function runGitBuffer(args: readonly string[], opts: GitOptions): Promise
     const chunks: Buffer[] = [];
     let stderr = '';
     child.on('error', (err: NodeJS.ErrnoException) => {
-      reject(spawnError(err));
+      reject(spawnError(err, opts.cwd));
     });
     child.stdin.on('error', () => undefined);
     child.stdin.end(opts.input);

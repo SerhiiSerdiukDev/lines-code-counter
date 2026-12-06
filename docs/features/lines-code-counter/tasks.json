@@ -823,7 +823,7 @@
         "test/integration/safety/safety.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t37-unreadable-locations-are-permission-denied.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T38",

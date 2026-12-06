@@ -176,6 +176,26 @@ describe('every US-08 stop on the built CLI: one line, no report, target untouch
     stop(partial, [], 9, /is a partial clone; lcc needs the complete history.*without --filter/);
   });
 
+  it.skipIf(isRoot)('a repository folder that cannot be entered, and unreadable objects (exit 11) name the location (review G-04, G-07)', () => {
+    const shut = join(work, 'shut');
+    git(work, ['clone', '--quiet', origin.dir, shut]);
+    for (const target of [shut, join(shut, '.git', 'objects')]) {
+      const before = snapshotTree(shut);
+      writeFileSync(report(), EXISTING);
+      chmodSync(target, target === shut ? 0o644 : 0o000);
+      let res: Result;
+      try {
+        res = lccIn(work, ['-o', report(), shut]);
+      } finally {
+        chmodSync(target, 0o755);
+      }
+      expect(res.stderr).toBe(`lcc: cannot read ${JSON.stringify(target)}: permission denied\n`);
+      expect(res.status).toBe(11);
+      expect(readFileSync(report(), 'utf8')).toBe(EXISTING);
+      expect(snapshotTree(shut)).toEqual(before);
+    }
+  });
+
   it.skipIf(isRoot)('an unreadable repository (exit 11) names what cannot be read', () => {
     const locked = join(work, 'locked');
     git(work, ['clone', '--quiet', origin.dir, locked]);

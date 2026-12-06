@@ -84,6 +84,28 @@ describe('git/run — runGit and streamGit', () => {
     }
   });
 
+  it.skipIf(process.getuid?.() === 0)('names a working folder that cannot be entered instead of GIT_MISSING (review G-04)', async () => {
+    const shut = mkdtempSync(join(tmpdir(), 'lcc-shut-'));
+    chmodSync(shut, 0o644);
+    try {
+      for (const run of [() => runGit(['--version'], { cwd: shut }), () => runGitBuffer(['--version'], { cwd: shut })]) {
+        const err = await rejection(run());
+        expect(err.code).toBe('PERMISSION_DENIED');
+        expect(err.message).toBe(`cannot read ${JSON.stringify(shut)}: permission denied`);
+      }
+    } finally {
+      chmodSync(shut, 0o755);
+      rmSync(shut, { recursive: true, force: true });
+    }
+  });
+
+  it('names a working folder that no longer exists instead of GIT_MISSING (review G-04)', async () => {
+    const gone = join(tmpdir(), 'lcc-gone-folder-that-does-not-exist');
+    const err = await rejection(runGit(['--version'], { cwd: gone }));
+    expect(err.code).toBe('NOT_A_CLONE');
+    expect(err.message).toBe(`${JSON.stringify(gone)} is not an analysable clone: the folder does not exist`);
+  });
+
   it('names the subcommand, not a -c value, in GIT_FAILED (review F-15)', async () => {
     const err = await rejection(runGit(['-c', 'mailmap.blob=deadbeef', '-C', '.', 'log', '--no-such-option'], { cwd: repo.dir }));
     expect(err.message).toMatch(/^git log failed: /);

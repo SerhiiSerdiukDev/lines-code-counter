@@ -137,6 +137,51 @@ describe('git/repo — probeRepository', () => {
     }
   });
 
+  it.skipIf(process.getuid?.() === 0)('rejects a folder that can be listed but not entered with PERMISSION_DENIED (AC-19, review G-04)', async () => {
+    const shut = join(scratch, 'shut');
+    git(scratch, ['clone', '--quiet', repo.dir, shut]);
+    chmodSync(shut, 0o644);
+    try {
+      const err = await rejection(probeRepository(shut));
+      expect(err.code).toBe('PERMISSION_DENIED');
+      expect(err.message).toBe(`cannot read ${q(shut)}: permission denied`);
+    } finally {
+      chmodSync(shut, 0o755);
+    }
+  });
+
+  it.skipIf(process.getuid?.() === 0)('rejects an unreadable HEAD, objects or refs with PERMISSION_DENIED naming it (AC-19, review G-07)', async () => {
+    const clone = join(scratch, 'parts');
+    git(scratch, ['clone', '--quiet', repo.dir, clone]);
+    for (const part of ['HEAD', 'objects', 'refs']) {
+      const target = join(clone, '.git', part);
+      chmodSync(target, 0o000);
+      try {
+        const err = await rejection(probeRepository(clone));
+        expect(err.code, part).toBe('PERMISSION_DENIED');
+        expect(err.message, part).toBe(`cannot read ${q(target)}: permission denied`);
+      } finally {
+        chmodSync(target, 0o755);
+      }
+    }
+  });
+
+  it.skipIf(process.getuid?.() === 0)('names the main repository objects, unreadable, from a linked working copy (AC-19, review G-07)', async () => {
+    const main = join(scratch, 'main-of-wt');
+    git(scratch, ['clone', '--quiet', repo.dir, main]);
+    const wt = join(scratch, 'linked-wt-of-main');
+    git(main, ['worktree', 'add', '--quiet', '--detach', wt]);
+    const target = join(main, '.git', 'objects');
+    chmodSync(target, 0o000);
+    try {
+      const err = await rejection(probeRepository(wt));
+      expect(err.code).toBe('PERMISSION_DENIED');
+      expect(err.message).toBe(`cannot read ${q(target)}: permission denied`);
+    } finally {
+      chmodSync(target, 0o755);
+    }
+  });
+
   it.skipIf(process.getuid?.() === 0)('rejects an unreadable folder with PERMISSION_DENIED (AC-19)', async () => {
     const locked = join(scratch, 'locked');
     mkdirSync(locked);

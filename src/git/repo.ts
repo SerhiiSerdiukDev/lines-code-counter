@@ -1,7 +1,7 @@
 /** Repository probes for the preflight (contracts/cli.md §7 rows 7–8; AC-17, AC-17b, AC-18, AC-19). */
 import { constants } from 'node:fs';
-import { access, readdir, stat } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { access, readdir, readFile, stat } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 
 import { AppError } from '../shared/errors.js';
 import { quoteForTerminal } from '../shared/quote.js';
@@ -49,11 +49,29 @@ export function probeFailure(path: string, detail: string): AppError {
   return notAnalysable(path, `git could not read it: ${detail}`);
 }
 
+/** `path` if this user cannot access it with `mode`; a missing path is not reported here. */
+async function lockedPath(path: string, mode: number): Promise<string | undefined> {
+  return access(path, mode).then(
+    () => undefined,
+    (err: NodeJS.ErrnoException) => (err.code === 'ENOENT' ? undefined : path),
+  );
+}
+
+/** A git file's `gitdir:` target, or a `commondir` file's target, resolved against `base`. */
+async function pointer(file: string, prefix: string, base: string): Promise<string | undefined> {
+  const text = await readFile(file, 'utf8').catch(() => undefined);
+  const line = text?.split('\n')[0]?.trim();
+  if (line === undefined || line === '' || !line.startsWith(prefix)) return undefined;
+  return resolve(base, line.slice(prefix.length).trim());
+}
+
 /**
- * The nearest `.git` at or above `path` that this user cannot read, if that is the one git would
- * use. git itself only says "not a git repository" for it.
+ * The first part of the repository git would use for `path` that this user cannot read: the
+ * nearest `.git` at or above it, then (in its git dir) `HEAD`, and (in the common dir) `objects/`
+ * and `refs/`. git itself only says "not a git repository" for these (review F-11, G-07).
  */
 async function unreadableGitDir(path: string): Promise<string | undefined> {
+  const dirMode = constants.R_OK | constants.X_OK;
   for (let dir = path; ; dir = dirname(dir)) {
     const entry = join(dir, '.git');
     const kind = await stat(entry).then(
@@ -62,11 +80,23 @@ async function unreadableGitDir(path: string): Promise<string | undefined> {
     );
     if (kind === 'locked') return entry;
     if (kind !== undefined) {
-      const mode = kind === 'dir' ? constants.R_OK | constants.X_OK : constants.R_OK;
-      return access(entry, mode).then(
-        () => undefined,
-        () => entry,
-      );
+      const locked = await lockedPath(entry, kind === 'dir' ? dirMode : constants.R_OK);
+      if (locked !== undefined) return locked;
+      const gitDir = kind === 'dir' ? entry : await pointer(entry, 'gitdir:', dir);
+      if (gitDir === undefined) return undefined;
+      const commonDir = (await pointer(join(gitDir, 'commondir'), '', gitDir)) ?? gitDir;
+      const parts: [string, number][] = [
+        [gitDir, dirMode],
+        [join(gitDir, 'HEAD'), constants.R_OK],
+        [commonDir, dirMode],
+        [join(commonDir, 'objects'), dirMode],
+        [join(commonDir, 'refs'), dirMode],
+      ];
+      for (const [part, mode] of parts) {
+        const lockedPart = await lockedPath(part, mode);
+        if (lockedPart !== undefined) return lockedPart;
+      }
+      return undefined;
     }
     if (dirname(dir) === dir) return undefined;
   }
@@ -93,6 +123,8 @@ export async function probeRepository(path: string): Promise<RepositoryInfo> {
   if (!isDir) throw notAClone('it is not inside a git repository');
   try {
     await readdir(path);
+    // A folder that can be listed but not entered cannot be git's working folder (review G-04).
+    await access(path, constants.R_OK | constants.X_OK);
   } catch (err) {
     throw cannotRead(err);
   }
