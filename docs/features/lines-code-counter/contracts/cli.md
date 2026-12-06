@@ -127,7 +127,7 @@ repository's own `.gitignore`, `.git/info/exclude` and `core.ignoreCase` take no
 | **stdout** | success | Exactly one line: the absolute path of the report file (AC-01). It is easy to use in scripts: `open "$(lcc ~/code/web-app)"`. |
 | **stdout** | `--help` / `--version` | The help text / the version, then exit 0 |
 | **stdout** | failure | Nothing |
-| **stderr** | during the run | Progress, starting once the run has lasted 10 s and refreshed at least every 10 s (target: 5 s) (spec §6). Format: `lcc: <phase> <done>/<total> <unit>[, <done>/<total> <unit>]`. The phases are `reading history`, `resolving authors`, `sampling` (sample points, plus paths blamed at the current point) and `rendering`. On a TTY the line is rewritten in place. Otherwise each update is a new line. The wording of the phases is informative. The `lcc: ` prefix and the `done/total` counts are normative. |
+| **stderr** | during the run | Progress, starting once the run has lasted 10 s and refreshed at least every 10 s (target: 5 s) (spec §6). Format: `lcc: <phase>[ <done>/<total> <unit>[, <done>/<total> <unit>]]`. The phases are `reading history` and `resolving authors` (whole-history passes, printed without counts) and `sampling` (sample points, plus paths blamed at the current point). On a TTY the line is rewritten in place. Otherwise each update is a new line. The wording of the phases is informative. The `lcc: ` prefix is normative, and so are the `done/total` counts of the `sampling` phase. The cadence (a line at least every 10 s once the run has lasted 10 s) applies to every phase (review G-18). |
 | **stderr** | success | One final line: `lcc: report written` or `lcc: report written, replaced the existing file` (AC-02) |
 | **stderr** | `--verbose`, success | Per-phase timings, one line each: `lcc: timing <phase> <ms> ms` |
 | **stderr** | failure | **Exactly one** line `lcc: <message>` (§6). With `--verbose`, an unexpected (internal) error also prints its stack. |
@@ -154,13 +154,13 @@ uses.
 | 3 | `CONFIG_INVALID` | `config.invalid` | The `--config` file is missing, unreadable, not valid JSON, or does not match §4.1 | `configuration file <path>: <problem>`. `<problem>` is one of `not found`, `cannot be read (<os reason>)`, `is not valid JSON (<parser message>)`, `<field path>: <what is wrong>` (e.g. `aliases[2].emails: expected a non-empty list of email addresses`), `unknown key "<key>"` | AC-22, US-08 flow |
 | 4 | `IGNORE_PATTERN_INVALID` | `config.ignore_pattern_invalid` | A pattern breaks a §4.3 rule | `ignore pattern <pattern> from <source> is not accepted: <rule>`. `<source>` is `the command line` or `<config path> ignore[<i>]` | AC-07, US-08 flow |
 | 5 | `ALIAS_CONFLICT` | `config.alias_conflict` | One address appears in two alias entries | `alias list in <path> maps <email> to two people: <name A> (aliases[<i>]) and <name B> (aliases[<j>])` | AC-15, US-08 flow |
-| 6 | `GIT_MISSING` | `git.missing` | `git` is not found on `PATH`, or cannot be started | `git was not found on PATH; install git and make sure the git command is reachable` | AC-20, US-08 flow |
-| 7 | `GIT_TOO_OLD` | `git.too_old` | `git --version` is below the supported minimum. The minimum is fixed at implement with the git adapter's flags (sad.md §2, §11). | `git <found> is too old; lcc needs git <minimum> or newer` | sad.md §8, US-08 flow |
-| 8 | `NOT_A_CLONE` | `repo.not_a_clone` | `<repo>` does not exist, is not inside a git repository, is a bare repository, or the repository has no commits | `<path> is not an analysable clone: <reason>`. `<reason>` is one of `the folder does not exist`, `it is not inside a git repository`, `it is a bare repository with no checked-out files`, `the repository has no commits` | AC-17, US-08 flow |
+| 6 | `GIT_MISSING` | `git.missing` | `git` is not found on `PATH`, or cannot be started (including a `PATH` entry that is a file, or a `git` symlink loop). A working folder that cannot be entered or no longer exists is not reported here: it raises `PERMISSION_DENIED` or `NOT_A_CLONE` naming that folder (review G-03, G-04). | `git was not found on PATH; install git and make sure the git command is reachable` | AC-20, US-08 flow |
+| 7 | `GIT_TOO_OLD` | `git.too_old` | `git --version` is below the supported minimum, **git 2.45.0**: the newest flag the adapter relies on is `--no-lazy-fetch` (2.45.0; also `--attr-source` 2.41.0, `--diff-merges` 2.31.0). See sad.md §2. | `git <found> is too old; lcc needs git 2.45.0 or newer` | sad.md §8, US-08 flow, review F-08 |
+| 8 | `NOT_A_CLONE` | `repo.not_a_clone` | `<repo>` does not exist, is not inside a git repository, is a bare repository, or the repository has no commits | `<path> is not an analysable clone: <reason>`. `<reason>` is one of `the folder does not exist`, `it is not inside a git repository`, `it is a bare repository with no checked-out files`, `the repository has no commits`, `git refuses it because it belongs to another user (dubious ownership). lcc ignores personal git settings, so a safe.directory entry there does not apply; run lcc as the owner of the repository.`, or `git could not read it: <first stderr line of git>` | AC-17, AC-19, US-08 flow, review F-11, G-11 |
 | 9 | `INCOMPLETE_CLONE` | `repo.incomplete_clone` | The clone is shallow or partial | `<root> is a <shallow\|partial> clone; lcc needs the complete history and file contents locally. <how to complete>`. `<how to complete>` for shallow: `Complete it with "git fetch --unshallow", then run lcc again.` For partial: `Clone the repository again without --filter, then run lcc again.` lcc never runs these itself. | AC-18, US-08 flow |
 | 10 | `OUTPUT_INSIDE_REPO` | `output.inside_repository` | The report path (default or `--output`) is inside the repository's working tree or its git directory | `<output path> is inside the analysed repository <root>; lcc never writes into it. Choose a location outside it with --output` | AC-02c, US-08 flow |
-| 11 | `PERMISSION_DENIED` | `fs.permission_denied` | The clone cannot be read, or the output folder cannot be written (no permission, or it does not exist), with the team lead's own permissions | `cannot <read\|write> <path>: <reason>` | AC-19, US-08 flow |
-| 12 | `GIT_FAILED` | `git.command_failed` | A `git` command fails during the analysis (after preflight) | `git <subcommand> failed at <sample month> (<commit sha, 12 chars>)[ for <path>]: <first stderr line of git>` | flow 2 «failure during analysis», US-01 failure branch, sad.md §11 |
+| 11 | `PERMISSION_DENIED` | `fs.permission_denied` | With the team lead's own permissions: the clone folder cannot be listed or entered; its `.git`, `HEAD`, `objects/` or `refs/` (the last two in the common git directory, for a linked working copy) cannot be read; or the report cannot be written: the output folder is missing or not writable, a folder sits at the target path, the disk or quota is full, the file name is too long, or the file is too large; or a run temporary folder (§8 One write) cannot be created in the OS temp directory (`TMPDIR`) | `cannot <read\|write> <path>: <reason>`. `<path>` is the first location that fails: the folder, the `.git` part, the output folder, the OS temp directory, or the report file itself for `it is a folder`, `the file name is too long` and `the file is too large` | AC-19, AC-02b, US-08 flow, review F-11, F-19, G-04, G-07, G-08, H-07 |
+| 12 | `GIT_FAILED` | `git.command_failed` | A `git` command fails during the analysis (after preflight), including the whole-history passes and the pinning of `blame.ignoreRevsFile`, which fail «at» the checked-out commit | `git <subcommand> failed at <sample month> (<commit sha, 12 chars>)[ for <path>]: <first stderr line of git>` | flow 2 «failure during analysis», US-01 failure branch, sad.md §11 |
 
 Every non-zero exit has these guarantees: no report is written, any existing file at the output path
 is left byte-for-byte unchanged (AC-02b), the temporary file and the temporary folder are removed,
@@ -179,7 +179,7 @@ run (sad.md §4 choice 5, §8 Fail-closed order; ADR-0005).
 | 4 | Alias list has no address in two entries | `ALIAS_CONFLICT` |
 | 5 | `git` reachable | `GIT_MISSING` |
 | 6 | `git` version ≥ minimum | `GIT_TOO_OLD` |
-| 7 | `<repo>` exists, is readable and resolves to a non-bare repository root with commits | `NOT_A_CLONE` · `PERMISSION_DENIED` |
+| 7 | `<repo>` exists, can be listed and entered, and resolves to a non-bare repository root with commits. `PERMISSION_DENIED` names the first location this user cannot read: the folder itself, then `.git`, `HEAD`, `objects/` and `refs/` (review G-04, G-07, G-11); `NOT_A_CLONE` gives one of the §6 row 8 reasons | `NOT_A_CLONE` · `PERMISSION_DENIED` |
 | 8 | Clone is neither shallow nor partial | `INCOMPLETE_CLONE` |
 | 9 | Report path resolved (needs `<repo-name>`), outside the working tree and the git directory | `OUTPUT_INSIDE_REPO` |
 | 10 | Report folder exists and is writable | `PERMISSION_DENIED` |
@@ -190,9 +190,10 @@ run (sad.md §4 choice 5, §8 Fail-closed order; ADR-0005).
 |---|---|---|
 | Read-only | The analysed repository's refs, working folder, uncommitted changes and configuration are unchanged after any run, successful or not. Only read-only git plumbing runs, and nothing runs hooks. | AC-21, NFR read-only, sad.md §8 |
 | Repository mailmap applies | The analysed repository's committed `.mailmap` merges authors with no option or configuration needed | AC-13, ADR-0003 |
-| Committed history only | Uncommitted edits (including to `.mailmap` and `.gitattributes`) never affect the figures | AC-21, ADR-0003, sad.md §8 Counted entries |
-| One write | The only file left behind is the report. While running, `lcc` also creates one empty temporary folder in the OS temp directory and one temporary file beside the target. Both are removed on success, on failure and on interrupt (best effort on `SIGINT`/`SIGTERM`). | sad.md §7, §8 Temporary files |
-| Atomic replace | The report is rendered completely in memory, written to a temporary file in the target folder, then renamed over the target. A failed or interrupted run never leaves a partial report. | AC-02, AC-02b |
+| Committed history only | Uncommitted edits (including to `.mailmap`, `.gitattributes` and the files named by `blame.ignoreRevsFile`) never affect the figures. Every non-empty `blame.ignoreRevsFile` value set in the repository's configuration counts, as `git blame` counts them: an empty value is a no-op (git keeps the values in a sorted set, so it resets nothing), and a leading `:(optional)` is stripped. Each name is read literally, never as a pathspec, and is honoured only through its copy committed at the checked-out commit; a committed symlink is followed inside that commit's tree at any part of the path, and a missing or uncommitted copy is ignored. Personal and machine-wide git configuration and attribute files are never read, and neither are the repository-local attribute sources `.git/info/attributes` and a `core.attributesFile` set in the repository's configuration: only committed `.gitattributes` decide what is binary. | AC-21, ADR-0003, sad.md §8 Counted entries, review F-09, F-10, G-02, G-06, H-01, H-02, H-04 |
+| One write | The only file left behind is the report. While running, `lcc` also creates one empty temporary folder in the OS temp directory (plus a second one holding the committed `blame.ignoreRevsFile` copies, when the repository configures any) and one temporary file beside the target. All are removed on success, on failure and on interrupt (best effort on `SIGINT`/`SIGTERM`); none is created once the run has ended. | sad.md §7, §8 Temporary files, review G-05 |
+| Atomic replace | The report is rendered completely in memory, written to a temporary file in the target folder (`.lcc-<16 random hex>.tmp`: unpredictable, never an existing file, and of fixed length, so any legal report name fits), then renamed over the target. A failed or interrupted run never leaves a partial report, and only a temporary file `lcc` itself created is ever removed. A folder at the target path, a full disk or quota, a name past the file-system limit, a file too large or missing permission end in `PERMISSION_DENIED` («cannot write …»). | AC-02, AC-02b, review F-19, G-08 |
+| Report file mode | A new report is created readable and writable by its owner only (`0600`), because it holds names and email addresses. A replaced report keeps the permission bits it had. | AC-02, spec §6.1, review F-16 |
 | No network | `lcc` opens no network connection. Lazy fetching is disabled for `git`, and shallow and partial clones are refused before analysis. | AC-18, sad.md §2 |
 | No credentials | `lcc` asks for, stores and uses no credentials. It acts with the team lead's own file permissions. | AC-19, spec §6.1 |
 | Deterministic | The same clone at the same commit, with the same options, gives a byte-identical report. The report has no run timestamp, uses no locale-dependent number formatting, and orders ties by key ascending. | sad.md §4 choice 6, §8 Determinism, §11 accepted debt |
@@ -233,7 +234,7 @@ interface ChartView {
   dimension: 'fileType' | 'author';
   /** Ascending, contiguous, no gaps. 'YYYY-MM' (monthly) or 'YYYY' (yearly), UTC. */
   periods: string[];
-  /** ≤ 11 entries: the ten largest at the latest period, then 'others' only when there are more than ten. */
+  /** ≤ 11 entries: up to ten named series selected and ordered by D5, then 'others' only when entries are left over. */
   series: Series[];
   /** totals[i] = surviving lines at periods[i]; same length as periods. */
   totals: number[];
@@ -244,7 +245,7 @@ interface ChartView {
 interface Series {
   /** fileType: '.ts' | '(no extension)'; author: author key (lower-cased email); others: '(others)'. */
   key: string;
-  /** fileType: same as key; author: display name; others: 'Others'. */
+  /** fileType: same as key; author: display name, or `Name <email>` where D5 needs distinct labels; others: 'Others'. */
   label: string;
   isOthers: boolean;
   /** Whole numbers ≥ 0, one per period. */
@@ -260,7 +261,7 @@ interface Series {
 | D2 | A yearly value is the composition at that year's December sample point, or at the checked-out commit for the last year. It is never a sum. | AC-09, AC-09b |
 | D3 | `incompleteLastPeriod` is `true` only for yearly views whose last year ends before December | AC-09b |
 | D4 | For every period `i`: `Σ series[*].values[i] === totals[i]`. The file-type and author views of one granularity have identical `totals`. | AC-04, AC-12 |
-| D5 | Series order: the value at the latest period, descending, with ties by `key` ascending. «Others» is last. With ≤ 10 entries there is no «others» series. | AC-11, sad.md §8 Determinism |
+| D5 | Series selection and order: first the keys present at the latest period (value there > 0), by that value descending; then the keys gone by the latest period, by their peak value over all periods descending; ties by `key` ascending in both groups. The first ten are named series; «others» is last and sums the rest, and exists only when there is a rest. Named labels are distinct: when two share a label, or a label is `Others`, those series use `Name <email>`. | AC-11, sad.md §8 Determinism, review F-02, F-17 |
 | D6 | Size: 4 views × ≤ 11 series × ≤ periods. The full author and file-type lists appear only in the HTML tables. | NFR report size ≤ 5 MB, ADR-0006 |
 
 ### 9.4 HTML-rendered content the report must carry
@@ -274,8 +275,9 @@ text is escaped (AC-16b).
 | Analysed repository root, checked-out commit SHA and its commit date (UTC) | AC-03, AC-17b |
 | Table by file type and table by author: every row, its line count and its share of the total, largest first. Each author shows name and email. | AC-03, AC-03b |
 | Composition framing next to the author table and each author chart (last changer, composition, not productivity) | AC-16 |
-| Line chart and stacked-column chart, each with granularity and dimension switches, defaulting to monthly by file type | AC-08, AC-12 |
+| Line chart and stacked-column chart, each with granularity and dimension switches, defaulting to monthly by file type. Exception: when no sample point has a counted line, a short note pointing at the ignore patterns in effect replaces both charts and their switches, and the report inlines no script (ADR-0001, review F-18, G-21). | AC-01, AC-08, AC-12 |
 | Ignore patterns in effect, each with its source (default, configuration file, command line), and the number of files excluded as binary | AC-05, AC-06 |
+| When any file at any sample point has a name that is not valid UTF-8: «N files skipped at one or more sample points: their names are not valid UTF-8» (singular: «1 file skipped at one or more sample points: its name is not valid UTF-8»), beside the binary count. N counts distinct names across every sample point, so a file that existed only in the past is disclosed too. Such files are never counted. | AC-05 (review F-12, H-05) |
 | Alias overrides: address, the mailmap's person, the alias list's person (only when there are any) | AC-15b |
 
 ## 10. Examples

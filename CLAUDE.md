@@ -12,11 +12,13 @@ and conventions): [`docs/architecture-map.md`](docs/architecture-map.md). Roadma
 | Install | `npm ci` |
 | Build (`tsc` → `dist/`) | `npm run build` |
 | Test (vitest; builds the CLI first via globalSetup) | `npm test` |
+| Browser test of the report (headless Chromium via `playwright-core`; once: `npx playwright-core install --only-shell chromium`) | `npm run test:browser` |
+| Progress-cadence test (opt-in, ~45 s; weekly + on demand in `.github/workflows/cadence.yml`) | `LCC_CADENCE=1 npx vitest run --project default test/integration/progress` |
 | Lint (eslint + typescript-eslint, typed) | `npm run lint` |
 | Typecheck / vet (`tsc --noEmit`) | `npm run typecheck` |
 | Run the CLI | `node dist/cli/main.js --version` (bin: `lcc`) |
 
-CI (`.github/workflows/ci.yml`) runs exactly: `npm ci` → lint → typecheck → test → build on Node 24.
+CI (`.github/workflows/ci.yml`) runs exactly: `npm ci` → lint → typecheck → test → browser install → test:browser → build on Node 24.
 
 ## Stack
 
@@ -25,13 +27,17 @@ TypeScript (`strict`, ESM, `nodenext`) on Node.js 24 LTS, npm. CLI args via buil
 
 ## Module layout and dependency direction
 
-Pipeline with light ports/adapters ([ADR-0002](docs/adr/0002-structure-as-pipeline-with-ports-and-adapters.md)):
-`cli → git → analysis → report`, dependencies point **inward to `analysis`**.
+Pipeline with light ports/adapters ([ADR-0002](docs/adr/0002-structure-as-pipeline-with-ports-and-adapters.md)),
+plus an application layer `src/pipeline/` ([feature ADR-0005](docs/features/lines-code-counter/adr/0005-orchestrate-the-run-in-an-application-layer-pipeline-module.md)):
+`cli → pipeline → (git via GitPort, analysis) → report`, dependencies point **inward to `analysis`**.
+`analysis` and `config` import only `shared`; `pipeline` imports `analysis`, `config`, `shared` and
+declares the ports `git` and `report` satisfy structurally; only `cli` imports adapters.
 
 | Module | Role |
 |---|---|
 | `src/cli/` | Driving port. `main.ts` is the bin entry and the **only composition root** |
-| `src/config/` | Run options, default noise ignore list, user ignore patterns |
+| `src/config/` | Run options, default noise ignore list, user ignore patterns, JSON config file, alias list |
+| `src/pipeline/` | App layer: ports, fail-closed preflight, sample-point walk with incremental re-blame, progress |
 | `src/git/` | Adapter over the system `git` CLI — returns typed data |
 | `src/analysis/` | **Pure** domain: classify, attribute, aggregate. No I/O, plain data in/out |
 | `src/report/` | Adapter: renders aggregates to one escaped HTML string and writes it |
@@ -54,7 +60,8 @@ Pipeline with light ports/adapters ([ADR-0002](docs/adr/0002-structure-as-pipeli
   Unit tests cover `analysis/` with plain data. Integration tests build a real temp repo with
   `test/helpers/tempRepo.ts` (fixed `GIT_AUTHOR_*` / `GIT_COMMITTER_*`, isolated from global git
   config) and run `git/` or the built CLI (`cliEntry` from `test/helpers/buildCli.ts`) against it.
-  Precedents: `test/unit/smoke.test.ts`, `test/integration/cli.smoke.test.ts`.
+  Precedents: `test/unit/smoke.test.ts`, `test/integration/cli.smoke.test.ts`. The report's browser
+  behaviour is tested in `test/browser/` (vitest project `browser`), asserting on Chart.js data, not pixels.
 - **Child processes:** spawn `git` with `execFile` / `spawn` and an **argument array — never a
   shell string**. Stream `blame` output; run it with bounded concurrency.
 - **IDs:** none generated. Identity = commit SHA, blob SHA, file path; authors keyed by normalized email.

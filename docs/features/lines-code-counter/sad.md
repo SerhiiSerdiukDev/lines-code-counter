@@ -36,7 +36,7 @@ target_surfaces: [cli, web-frontend]
 
 **Technical.**
 - TypeScript (`strict`, ESM, `nodenext`) on Node.js 24 LTS, npm ([repo ADR-0001](../../adr/0001-use-typescript-on-node-24.md)). CLI arguments are parsed with the built-in `node:util` `parseArgs`, with no CLI framework.
-- The system `git` binary must be on PATH. The tool never bundles or re-implements git. The minimum git version is fixed when the git adapter's flags are chosen, and the preflight checks it. Development currently runs on git 2.54.
+- The system `git` binary must be on PATH. The tool never bundles or re-implements git. The minimum git version is **2.45.0**, set by the newest flag the git adapter relies on: `--no-lazy-fetch` (2.45.0), which keeps a run from fetching anything (also `--attr-source`, 2.41.0, and `--diff-merges`, 2.31.0). The preflight checks it (`GIT_TOO_OLD`). Development currently runs on git 2.54.
 - There is no datastore and no migrations. History is read only through the `git` CLI, and the only write is the report file ([repo ADR-0003](../../adr/0003-read-git-via-system-cli-no-datastore.md)).
 - The report is one offline `.html` file with Chart.js (the only chart library) inlined as UMD from `node_modules` at render time. It uses vanilla CSS in one `<style>` block, embeds its data as `<script type="application/json">`, and has no report build step ([repo ADR-0004](../../adr/0004-emit-one-self-contained-html-with-inlined-chartjs.md)).
 - The code is a pipeline `cli → git → analysis → report` with a pure `analysis` core and a single composition root, `src/cli/main.ts` ([repo ADR-0002](../../adr/0002-structure-as-pipeline-with-ports-and-adapters.md)).
@@ -106,7 +106,7 @@ Repo-level foundation decisions live in [`docs/adr/`](../../adr/) and are cited 
 
 1. **Two surfaces: the `lcc` CLI and the generated report** (`target_surfaces: [cli, web-frontend]`, [ADR-0001](./adr/0001-build-the-cli-and-the-report-as-two-surfaces.md)). The CLI does all the reading, counting and aggregating. The report is a separate C4 container: a static, interactive browser document whose views (monthly/yearly × file type/author, on two charts) switch without regenerating it (AC-08, AC-12). This serves quality goals 1 and 2, because the report is where the figures and the untrusted content are shown.
    - **Report UI architecture.** This is inline and not an ADR, because repo ADR-0004 already excludes the alternatives (server-rendered pages, or an SPA framework with a build step). The report is one static HTML document. Tables are rendered to escaped HTML by `src/report` at generation time. Charts are drawn in the browser by the inlined Chart.js from one embedded JSON data block. View state is two in-memory toggles per chart (granularity and dimension). There is no routing, no state library and no persistence between page loads.
-2. **Incremental, exact history computation** ([ADR-0002](./adr/0002-re-blame-only-paths-touched-since-the-previous-sample-point.md)). Sample points are walked oldest to newest. Only paths that are new, or that a first-parent commit (merges diffed against their first parent) touched since the previous sample point, are blamed again. Every other counted path carries its per-commit line counts over in memory. The figures stay identical to blaming every file at every point, which serves quality goal 1, and the blame work shrinks to roughly "files at the first point + files changed per month", which serves quality goal 3. Nothing is kept between runs; reuse across runs is a lever reserved for roadmap step 6 (spec §1, §11).
+2. **Incremental, exact history computation** ([ADR-0002](./adr/0002-re-blame-only-paths-touched-since-the-previous-sample-point.md)). Sample points are walked oldest to newest. Only paths that are new, that a first-parent commit (merges diffed against their first parent) touched since the previous sample point, or whose blob differs from the previous point's (a safety net for a name the touched list could miss, review G-01), are blamed again. Every other counted path carries its per-commit line counts over in memory. The figures stay identical to blaming every file at every point, which serves quality goal 1, and the blame work shrinks to roughly "files at the first point + files changed per month", which serves quality goal 3. Nothing is kept between runs; reuse across runs is a lever reserved for roadmap step 6 (spec §1, §11).
 3. **Lines are attributed through their commit, and identity is resolved once per commit** ([ADR-0003](./adr/0003-resolve-authors-per-commit-from-one-mailmap-pinned-log-pass.md)). Blame contributes only "commit SHA → line count" per file. One streamed `git log` over every commit reachable from the checked-out commit gives each commit's raw author address and its mailmap-applied identity, with the mailmap pinned to the checked-out commit's `.mailmap`. The pure analysis core then applies the alias list on top; the alias list wins and its overrides are recorded (AC-13–AC-15b). This serves quality goal 1. It also keeps uncommitted `.mailmap` edits out of the figures (AC-21), because `git blame` itself applies the working-folder `.mailmap` (verified on git 2.54).
 4. **Ignore patterns are matched in-process, case-sensitively, by the `ignore` library** ([ADR-0004](./adr/0004-match-ignore-patterns-in-process-with-the-ignore-library.md)). Default noise patterns, configuration-file patterns and command-line patterns become one matcher, a pure function of the relative path. Neither the analysed repository's own `.gitignore` nor its `core.ignoreCase` takes part. Validity (AC-07) follows a small, explicit rule set in `src/config`. Files `git` treats as binary are excluded separately, using git's own judgement (§8).
 5. **Fail closed before analysing, write atomically after.** All input checks run in a preflight before any history is read. They cover: `git` reachable; folder inside a non-bare clone with commits; clone neither shallow nor partial; configuration file and patterns valid; alias list conflict-free; output location outside the repository and writable. Any failure stops with one message and writes nothing (AC-02c, AC-07, AC-15, AC-17–AC-20, AC-22). The report is rendered completely in memory, written to a temporary file next to the target, and renamed over it, so a failed run never touches an existing report (AC-02b).
@@ -143,8 +143,8 @@ src/
 **The report model (the `analysis` → `report` contract, ADR-0006).** The model is a plain, serialisable object holding:
 - the analysed repository root, and the checked-out commit and its date;
 - the current-composition tables by file type and by author, with every row, its count and its share, and each author's name and email;
-- four chart views (monthly and yearly × file type and author). Each view carries ordered period labels, at most eleven series (ten largest at the latest sample point plus «others»), the total per period and an incomplete-last-year flag;
-- the ignore patterns in effect, the number of files excluded as binary, and the alias-list overrides of the repository's mailmap.
+- four chart views (monthly and yearly × file type and author). Each view carries ordered period labels, at most eleven series (ten named by contracts/cli.md D5 — current first by latest value, then departed by peak — plus «others»), the total per period and an incomplete-last-year flag;
+- the ignore patterns in effect, the number of files excluded as binary, the number of distinct files skipped at any sample point because their names are not valid UTF-8 (`invalidNamesSkipped`, AC-05, review H-05), and the alias-list overrides of the repository's mailmap.
 
 The browser script only selects among the precomputed views. It computes nothing that an acceptance criterion depends on.
 
@@ -205,9 +205,9 @@ sequenceDiagram
     loop each sample point, oldest to newest
         CLI->>Git: list tree, binary files and paths touched since previous point
         Git-->>CLI: entries and touched set
-        CLI->>Git: blame new or touched counted paths with bounded concurrency
+        CLI->>Git: blame new, touched or blob-changed counted paths with bounded concurrency
         Git-->>CLI: commit to line count per path
-        CLI->>CLI: carry over untouched paths, resolve authors, aggregate, check totals
+        CLI->>CLI: carry over the other paths, resolve authors, aggregate, check totals
         CLI-->>Lead: progress line at least every 10 s
     end
     CLI->>CLI: build tables and chart views, check totals at every sample point
@@ -332,9 +332,12 @@ sequenceDiagram
         S->>G: probe small blobs for the large-file pointer header
         G-->>S: pointer files
         S->>S: drop matched paths, binary files, pointer files, symlinks and submodules
+        alt a path's name is not valid UTF-8
+            S->>S: skip that path and count it, never blamed or counted
+        end
     end
-    S->>S: record the patterns in effect and the number of files excluded as binary
-    Note over C,S: Postcondition: no noise file adds lines to any table or chart, and the report lists the patterns in effect, the team lead's own included, plus the binary count
+    S->>S: record the patterns in effect, the number of files excluded as binary and the number of names skipped
+    Note over C,S: Postcondition: no noise file adds lines to any table or chart, and the report lists the patterns in effect, the team lead's own included, plus the binary count and, when any, the skipped-name count
 ```
 
 ### US-04 — Compute composition over time
@@ -356,14 +359,14 @@ sequenceDiagram
     loop each sample point, oldest to newest
         S->>G: list paths touched since the previous point, merges diffed against their first parent
         G-->>S: touched set
-        S->>G: blame only new or touched counted paths
+        S->>G: blame only new, touched or blob-changed counted paths
         G-->>S: commit to line count per path
-        S->>S: carry over untouched paths, aggregate, assert equal totals
+        S->>S: carry over the other paths, aggregate, assert equal totals
         S-->>C: progress line at least every 10 s
     end
     S->>S: build monthly views, and yearly views from each year's December or latest point, never a sum
     S->>S: mark a last year that ends before December as incomplete
-    S->>S: keep the ten largest series at the latest point and group the rest into others
+    S->>S: keep ten series (current by latest value, then departed by peak) and group the rest into others
     Note over C,S: Postcondition: four precomputed views (monthly or yearly, file type or author) in the report model, totals equal at every point
 ```
 
@@ -383,7 +386,7 @@ sequenceDiagram
     UI-->>U: one point per year, the last year marked incomplete when it ends before December
     U->>UI: switch the series to authors
     UI->>UI: select the precomputed author view
-    UI-->>U: the ten largest authors, plus others when there are more than ten
+    UI-->>U: ten named authors by D5 (current authors by latest lines, then departed authors by peak), plus others when more remain
     Note over U,UI: Postcondition: switching changes only the view, the report file is unchanged
 ```
 
@@ -400,7 +403,7 @@ sequenceDiagram
     UI-->>U: one column per month stacked by file type, column height equal to total surviving lines
     U->>UI: switch to yearly or to authors
     UI->>UI: select the same precomputed view the line chart uses
-    UI-->>U: redrawn columns, ten largest plus others, the incomplete last year marked
+    UI-->>U: redrawn columns, the ten D5 series plus others, the incomplete last year marked
     Note over U,UI: Postcondition: both charts show the same figures for the same view
 ```
 
@@ -472,6 +475,8 @@ sequenceDiagram
         S->>G: probe availability and version
         G-->>S: not found or too old
         S-->>C: stop, the tool must be installed and reachable
+    else clone not readable with the team lead's own permissions
+        S-->>C: stop, name the location that could not be read
     else folder is not a clone, has no commits or is bare
         S->>G: probe the folder
         G-->>S: not a clone, empty or bare
@@ -480,8 +485,6 @@ sequenceDiagram
         S->>G: probe history and content completeness
         G-->>S: shallow or partial
         S-->>C: stop, the full history and contents are needed locally, and how to complete the clone
-    else clone not readable with the team lead's own permissions
-        S-->>C: stop, name the location that could not be read
     else output location inside the analysed repository
         S-->>C: stop, it never writes into the repository, ask for a location outside it
     else output location not writable
@@ -535,10 +538,10 @@ sequenceDiagram
 
 ## 7. Deployment view
 
-`lcc` runs as one short-lived Node 24 process on the team lead's own machine, started from a terminal. It has no server, no replicas and no scheduler. The package is `private`, so it is installed from source: clone the tool, `npm ci`, `npm run build`, then run the `lcc` bin, for example through `npm link`. Its runtime dependencies are `chart.js`, whose UMD file is read at render time (repo ADR-0004), and `ignore` (ADR-0004). The machine needs `git` on PATH. The process spawns up to *jobs* `git` child processes at a time for blame; the default is the number of available CPUs (§8). It writes exactly one file the team lead sees, the report, outside the analysed repository; besides that it creates only an empty temporary folder in the system temporary directory, removed at the end of the run (§8).
+`lcc` runs as one short-lived Node 24 process on the team lead's own machine, started from a terminal. It has no server, no replicas and no scheduler. The package is `private`, so it is installed from source: clone the tool, `npm ci`, `npm run build`, then run the `lcc` bin, for example through `npm link`. Its runtime dependencies are `chart.js`, whose UMD file is read at render time (repo ADR-0004), and `ignore` (ADR-0004). The machine needs `git` on PATH. The process spawns up to *jobs* `git` child processes at a time for blame; the default is the number of available CPUs (§8). It writes exactly one file the team lead sees, the report, outside the analysed repository; besides that it creates only temporary folders in the system temporary directory (the empty work tree, and a folder holding the committed `blame.ignoreRevsFile` copies when the repository configures any) and one temporary file beside the report, all removed at the end of the run (§8).
 
 **Monitoring:**
-- Progress on stderr: one line naming the phase and done/total counts (sample points, paths to blame), refreshed at least every 10 s (spec §6). The final report path goes to stdout.
+- Progress on stderr: one line naming the phase, with done/total counts (sample points, paths to blame) in the sampling phase, refreshed at least every 10 s (spec §6; contracts/cli.md §5). The final report path goes to stdout.
 - Failures print one `lcc: …` line on stderr with a mapped exit code. `--verbose` adds the stack of an unexpected error and per-phase timings.
 - There is no telemetry, because the tool has no network access.
 
@@ -552,11 +555,11 @@ sequenceDiagram
 | Concept | Convention | Where defined |
 |---|---|---|
 | Error handling | Every expected failure is `new AppError(code, message)`, with one stderr line naming the file, pattern, address or location and the reason. New codes cover usage, configuration file, ignore pattern, alias conflict, git missing, git too old (naming the found and the required version), not an analysable clone (not a clone, bare, no commits), incomplete clone (shallow, partial), output inside the repository, permission denied (read or write), git command failed, and internal totals mismatch. Exit-code numbers are part of the CLI contract, fixed by `api` in `contracts/cli.md` | `src/shared/errors.ts`; CLAUDE.md §Conventions |
-| Fail-closed order | Preflight runs before any history is read, cheapest first: arguments → configuration file → ignore patterns and alias list → `git` reachable → `git` version at least the supported minimum → repository root, bare, empty, shallow, partial → output location outside the repository and writable. The first failure stops the run | `src/pipeline` (ADR-0005), §4 choice 5 |
-| Temporary files | Two kinds, never inside the analysed repository: one empty temporary folder in the operating system's temporary directory, used as the empty work tree for the identity pass (ADR-0003) and the binary check, created once per run; and the report's temporary file next to the target. Both are removed when the run ends, on success or failure | `src/git`, `src/report` |
+| Fail-closed order | Preflight runs before any history is read, cheapest first: arguments → configuration file → ignore patterns and alias list → `git` reachable → `git` version at least the supported minimum → repository folder exists and is readable with the team lead's own permissions (else `PERMISSION_DENIED` naming the first unreadable location) → repository root, bare, empty, shallow, partial → output location outside the repository and writable. The first failure stops the run | `src/pipeline` (ADR-0005), §4 choice 5 |
+| Temporary files | Three kinds, never inside the analysed repository: one empty temporary folder in the operating system's temporary directory, used as the empty work tree for the identity pass (ADR-0003) and the binary check (it also holds the binary check's shadow git directory), created once per run; a second temporary folder holding the committed copies of the `blame.ignoreRevsFile` files, only when the repository configures any; and the report's temporary file next to the target (`.lcc-<16 hex>.tmp`, fixed length). All are removed when the run ends, on success, failure or interrupt, and none is created after that | `src/git`, `src/cli`, `src/report` |
 | Report write | Render completely in memory, write a temporary file in the target folder, rename it over the target; on any failure remove the temporary file and leave the target untouched (AC-02, AC-02b) | `src/report` |
-| Git process isolation | Argument arrays only, never a shell. The environment switches off the team lead's global and system configuration (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`, as in `test/helpers/tempRepo.ts`), turns optional locks off, disables lazy fetching (a second guard after the partial-clone refusal), and passes `-c core.fsmonitor=false`. Only read-only plumbing runs (repository probes, rev-list, log, ls-tree, diff with `--no-textconv --no-ext-diff`, blame, cat-file); nothing that runs hooks. The repository's own local configuration still applies (spec §1) | `src/git` |
-| Counted entries | Regular files only, by tree mode (no symlinks, no submodules). Large-file-storage pointers are found by probing only small blobs for the pointer header. Binary files are those git's own numstat marks as binary, evaluated only for new or changed paths. That check runs with an empty work tree and the attribute source pinned to the sample point's commit (`--attr-source` / `GIT_ATTR_SOURCE`), so only committed `.gitattributes` affect it, never uncommitted edits (AC-21). Ignore patterns go through one case-sensitive matcher (ADR-0004). Blank lines count | `src/analysis`, `src/git` |
+| Git process isolation | Argument arrays only, never a shell. The environment switches off the team lead's global and system configuration (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`, as in `test/helpers/tempRepo.ts`) and the personal and system attribute files (`XDG_CONFIG_HOME=/dev/null`, `GIT_ATTR_NOSYSTEM=1`), turns optional locks off, disables lazy fetching (a second guard after the partial-clone refusal), and passes `-c core.fsmonitor=false`. Only read-only plumbing runs (repository probes, rev-list, log, ls-tree, diff with `--no-textconv --no-ext-diff`, blame, cat-file); nothing that runs hooks. The repository's own local configuration still applies (spec §1), with two exceptions: its attribute sources (`.git/info/attributes`, a local `core.attributesFile`) never reach the binary check, and `blame.ignoreRevsFile` is honoured only through the files' committed copies (contracts/cli.md §8) | `src/git` |
+| Counted entries | Regular files only, by tree mode (no symlinks, no submodules). Large-file-storage pointers are found by probing only small blobs for the pointer header. Binary files are those git's own numstat marks as binary, evaluated for paths whose blob is new or changed at the sample point, and for every path when a committed `.gitattributes` changed since the previous point (review H-13). That check runs with an empty work tree and the attribute source pinned to the sample point's commit (`--attr-source` / `GIT_ATTR_SOURCE`), so only committed `.gitattributes` affect it, never uncommitted edits (AC-21). It runs against a shadow git directory, made once per run inside the empty work tree, that reads the repository's objects through `objects/info/alternates` and holds no `info/`, with `core.attributesFile` set to the null device, so `.git/info/attributes` and a repository-local `core.attributesFile` never apply either (review G-06). Its configuration holds only the object format and the repository's own `core.bigFileThreshold` and `diff.<driver>.binary` values, so those still mark files binary as `git diff --numstat` in the repository does (review H-03, H-15). A path whose name is not valid UTF-8 is skipped and counted, never blamed (AC-05). Ignore patterns go through one case-sensitive matcher (ADR-0004). Blank lines count | `src/analysis`, `src/git` |
 | Identity / IDs | No generated IDs. Identity is commit SHA, path, and author key = lower-cased email after mailmap (pinned to the checked-out commit) and alias list (ADR-0003) | §4, ADR-0003 |
 | Time | Sample points use each commit's committer date in UTC; a month runs from the first instant of its UTC calendar month to the last. No clock is read in `analysis`, and the report carries no run timestamp | `src/analysis` |
 | Determinism | Same clone gives the same report: personal git settings are off, ordering is "largest first, ties by key ascending", numbers use one fixed format (not the system locale), and nothing time-of-run enters the report | §4 choice 6 |
@@ -612,7 +615,7 @@ ADR files live under `docs/features/lines-code-counter/adr/NNNN-<title>.md`. The
 | Browser-level tests for the report surface (ADR-0001) need a headless browser, a heavy development dependency | Low | `plan-tests` chooses the lightest runner that can open a file and click the switches; keep the browser suite small, with logic covered by `analysis` unit tests (ADR-0006) | Serhii Serdiuk |
 | The report, which carries contributors' names and emails, is passed outside the team or read as a ranking | Medium | First-screen internal-use notice and composition framing next to every per-author view (AC-16); light security review in `review` (spec §6.1) | Serhii Serdiuk |
 | One failing `git blame` (corrupt object, huge file) fails the whole run | Low | It is a deliberate fail-closed choice (no partial report, AC-19); the error names the path and the sample point | Serhii Serdiuk |
-| Brownfield drift: `docs/architecture-map.md` (reflects `58d6c77`, before the scaffold) and `CLAUDE.md` do not list `src/pipeline` | Low | Update both when ADR-0005 is implemented; re-run `/sdd:survey` after the first feature lands | Serhii Serdiuk |
+| ~~Brownfield drift: `docs/architecture-map.md` (reflects `58d6c77`, before the scaffold) and `CLAUDE.md` do not list `src/pipeline`~~ **Closed** (review H-13): both now list `src/pipeline` (architecture-map.md module table, CLAUDE.md module layout) | Low | Done with ADR-0005; re-run `/sdd:survey` after the first feature lands | Serhii Serdiuk |
 
 **Accepted debt (acceptable in v1, plan to fix later):**
 - No reuse of results across runs: every run walks the full history again. This is a roadmap step 6 lever (spec §1).
@@ -637,8 +640,8 @@ ADR files live under `docs/features/lines-code-counter/adr/NNNN-<title>.md`. The
 | noise file | A file that would distort composition: lock files, generated code, build output, vendored code, binaries, images (CONTEXT.md) |
 | configuration file | The one JSON file, whose path the team lead passes, holding their ignore patterns and alias list (CONTEXT.md, ADR-0007) |
 | report | The one self-contained HTML file the tool writes (CONTEXT.md) |
-| touched path | A path changed by at least one first-parent commit between two consecutive sample points, merges diffed against their first parent; only these and newly counted paths are blamed again (ADR-0002). *Not in CONTEXT.md — candidate for `/sdd:glossary`* |
-| carried counts | The per-path "commit → line count" kept in memory from the previous sample point for paths that were not touched (ADR-0002). *Not in CONTEXT.md* |
+| touched path | A path changed by at least one first-parent commit between two consecutive sample points, merges diffed against their first parent; only these, newly counted paths and paths whose blob changed are blamed again (ADR-0002, review G-01). *Not in CONTEXT.md — candidate for `/sdd:glossary`* |
+| carried counts | The per-path "commit → line count" kept in memory from the previous sample point for paths that were not touched and whose blob is unchanged (ADR-0002). *Not in CONTEXT.md* |
 | alias override | A case where the team lead's alias list assigns an address to a different person than the repository's mailmap does; the alias list wins and the report notes it (AC-15b, ADR-0003). *Not in CONTEXT.md* |
 | chart view | One precomputed combination of granularity and dimension (file type or author) with at most ten series plus «others» (ADR-0006). *Not in CONTEXT.md* |
 | preflight | The ordered fail-closed checks that run before any history is read (§8). *Not in CONTEXT.md* |

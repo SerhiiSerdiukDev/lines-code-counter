@@ -9,8 +9,8 @@ files_hint: ["src/git/tree.ts", "src/git/binary.ts", "src/git/lfs.ts", "src/git/
 owner: "Serhii Serdiuk"
 estimate: "M"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 <!-- Self-contained task. Every inlined chunk ends with a provenance signature
 `<file> §<section>, <identifier>, verbatim|abridged`. An inline is a snapshot taken at breakdown

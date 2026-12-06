@@ -1,0 +1,26 @@
+name: Progress cadence
+
+# The progress-cadence NFR (spec §6) measured on a built-CLI run slowed to about 30 s, with one git step longer than the allowed gap
+# (test/integration/progress/cadence.test.ts). Too slow for every push, so it runs weekly
+# and on demand, e.g. before a release (review G-19).
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cadence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run --project default test/integration/progress
+        env:
+          LCC_CADENCE: '1'

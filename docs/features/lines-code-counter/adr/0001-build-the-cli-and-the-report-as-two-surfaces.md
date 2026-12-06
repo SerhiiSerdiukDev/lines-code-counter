@@ -43,6 +43,7 @@ The feature produces two things that run separately. One is the `lcc` command, w
 - End-to-end-through-the-browser tests need a headless browser as a development dependency, which is heavier than the rest of the toolchain.
 
 **Neutral**
+- `screens.md` was never written, so the empty state was settled at review (2026-12-05, F-18): when no sample point has a counted line, a short note replaces both charts and points at the ignore patterns in effect, and the report then inlines no script at all. Every report also carries a `<noscript>` line saying the tables hold the figures.
 - The report's UI architecture is not decided here. Repo ADR-0004 fixes it (static file, client-rendered charts from embedded JSON), so it is recorded inline in SAD §4.
 - `docs/design-system.md` does not exist, so `screens` works in its code-only (markdown wireframe) mode unless a design canon is set up first.
 

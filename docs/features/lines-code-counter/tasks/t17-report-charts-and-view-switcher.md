@@ -4,13 +4,13 @@ title: "Inline Chart.js and render the line and stacked-column charts with their
 layer: "ui"
 deps: ["T15"]
 blocks: ["T18"]
-acs: ["AC-08", "AC-09b", "AC-11", "AC-12"]
+acs: ["AC-08", "AC-09b", "AC-11", "AC-12", "AC-16"]
 files_hint: ["src/report/charts.ts", "src/report/viewSwitcher.ts", "test/unit/report/charts.test.ts"]
 owner: "Serhii Serdiuk"
 estimate: "M"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 <!-- Self-contained task. Every inlined chunk ends with a provenance signature
 `<file> §<section>, <identifier>, verbatim|abridged`. An inline is a snapshot taken at breakdown
@@ -128,6 +128,14 @@ No DB changes.
 > **Then** each column stacks the file types (or authors) of one month or one year, the column height equals the total surviving lines at that point, and the same monthly/yearly and file type/author switches work as on the line chart
 >
 > — `spec.md §5, AC-12, verbatim` · full text: [spec.md](../spec.md)
+
+### AC-16 — happy path
+
+> **Given** any report the tool produced
+> **When** the team lead or anyone they share it with reads the author table and the author charts
+> **Then** the report states next to them that a line is counted for whoever last changed it, that the figures describe the codebase's composition, and that they are not a measure of anyone's productivity or contribution; and the report's first screen states that it contains contributors' names and email addresses and is meant for internal use
+>
+> — `spec.md §5, AC-16, verbatim` · full text: [spec.md](../spec.md) · claimed here for the framing beside each chart (`src/report/charts.ts`) (review 2026-12-06-2, H-10)
 
 ## Checklist
 

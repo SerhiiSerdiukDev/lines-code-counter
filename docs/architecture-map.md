@@ -50,14 +50,15 @@ C4Container
 
 ## Module inventory
 
-Pipeline + light ports/adapters ([ADR-0002](./adr/0002-structure-as-pipeline-with-ports-and-adapters.md)). Dependencies point inward to `analysis`. Only `git/`, `report/` (file write) and `cli/` touch the outside world.
+Pipeline + light ports/adapters ([ADR-0002](./adr/0002-structure-as-pipeline-with-ports-and-adapters.md)), extended by the application-layer `src/pipeline/` module ([feature ADR-0005](./features/lines-code-counter/adr/0005-orchestrate-the-run-in-an-application-layer-pipeline-module.md)). Dependencies point inward: `analysis` and `config` import only `shared`; `pipeline` imports `analysis`, `config` and `shared` and declares the ports (`GitPort`, `OutputPort`) that `git` and `report` satisfy structurally; only `cli` imports adapters. Only `git/`, `report/` (file write) and `cli/` touch the outside world.
 
 | Module | Path | Layers | Wired at | Responsibility |
 |---|---|---|---|---|
-| cli | `src/cli/` | ports (driving) | `src/cli/main.ts` (bin entry; to be scaffolded) | Parses args, loads config, composes the pipeline, maps errors to exit codes |
+| cli | `src/cli/` | ports (driving) | `src/cli/main.ts` (bin entry) | Parses args, reads the config file bytes, binds the git and output adapters to the pipeline ports, prints progress and the result path, maps errors to exit codes |
 | config | `src/config/` | app | `src/cli/main.ts` | Run options, default noise ignore list, user ignore patterns |
 | git | `src/git/` | infra (adapter) | `src/cli/main.ts` | Typed wrapper over the `git` child process: sample commits, list files, blame |
-| analysis | `src/analysis/` | domain (pure) | called by `src/cli/main.ts` pipeline | Classifies file types, attributes lines to authors, aggregates by month and year. No I/O |
+| pipeline | `src/pipeline/` | app | called by `src/cli/main.ts` | Ports, the fail-closed preflight (contracts/cli.md §7) and the sample-point walk with incremental re-blame; emits progress events |
+| analysis | `src/analysis/` | domain (pure) | called by `src/pipeline/` | Classifies file types, attributes lines to authors, aggregates by month and year. No I/O |
 | report | `src/report/` | infra (adapter) | `src/cli/main.ts` | Renders the aggregates into one HTML string (escaped) and writes it |
 | shared | `src/shared/` | domain | imported everywhere | `AppError` + error codes, small shared types |
 
@@ -71,7 +72,7 @@ Foundation rules. The scaffold materializes each one, and from then on the cited
 - **Persistence / DB access:** none. Reads go through `src/git/` only, and the one write is the report file. Any blame cache is a design-time choice made per feature ([ADR-0003](./adr/0003-read-git-via-system-cli-no-datastore.md)).
 - **Migrations:** N/A (no datastore).
 - **Tests:** vitest. Test files are `*.test.ts` under `test/`, mirroring the `src/` layout (`test/unit/…`, `test/integration/…`). Unit tests cover `analysis/` with plain data. Integration tests create a real temp git repo with scripted commits (fixed author and date env vars) and run `git/` or the whole CLI against it. Precedent: `test/smoke.test.ts` (after scaffold).
-- **Inter-module communication:** direct function calls along the pipeline `cli → git → analysis → report`. No events.
+- **Inter-module communication:** direct function calls: `cli` → `pipeline` (preflight, walk) → `git` (through `GitPort`) and `analysis` → `report`. No events.
 - **Child processes:** `git` is spawned with `execFile`/`spawn`, always with an argument array and never a shell string. Output is streamed for `blame` and run with bounded concurrency.
 - **UI / styling (generated report):** semantic HTML tables plus one inlined `<style>` block. Chart.js is the only JS library. See §Frontend.
 
