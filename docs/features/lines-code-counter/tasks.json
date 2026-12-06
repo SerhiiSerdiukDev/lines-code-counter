@@ -982,6 +982,199 @@
       ],
       "file": "docs/features/lines-code-counter/tasks/t45-contract-and-document-alignment.md",
       "status": "done"
+    },
+    {
+      "id": "T46",
+      "title": "Read ignore-revs paths literally, skip empty values as git does, and follow a symlink at every path part",
+      "layer": "infra",
+      "deps": [],
+      "acs": [
+        "AC-21"
+      ],
+      "dod": "A blame.ignoreRevsFile value with pathspec magic or a leading :(optional) is honoured as git does (no exit 12); an empty config value is skipped and every non-empty value is pinned; a committed folder symlink in any path part is followed within MAX_LINKS, absolute and escaping targets still refused; integration tests prove each case against git blame; cli.md §8 and the test-plan AC-21 row describe the real behaviour.",
+      "files_hint": [
+        "src/git/ignoreRevs.ts",
+        "test/integration/git/ignoreRevs.test.ts",
+        "docs/features/lines-code-counter/contracts/cli.md",
+        "docs/features/lines-code-counter/test-plan.md"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t46-ignore-revs-pathspec-empty-and-folder-links.md",
+      "status": "todo"
+    },
+    {
+      "id": "T47",
+      "title": "Keep the repository-local binary keys in the shadow config, and hold the shadow per run instead of in a module cache",
+      "layer": "infra",
+      "deps": [
+        "T46"
+      ],
+      "acs": [
+        "AC-05",
+        "AC-21"
+      ],
+      "dod": "A local core.bigFileThreshold and a local diff.<driver>.binary used by a committed diff=<driver> attribute mark files binary again, while .git/info/attributes and a local core.attributesFile stay shut out, proven by integration tests; binary.ts holds no module-level cache, the shadow is created per run, removed by cleanup and takes commonDir from the preflight result.",
+      "files_hint": [
+        "src/git/binary.ts",
+        "src/cli/main.ts",
+        "test/integration/git/binary.test.ts",
+        "docs/features/lines-code-counter/sad.md"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t47-binary-shadow-keeps-local-binary-keys-per-run.md",
+      "status": "todo"
+    },
+    {
+      "id": "T48",
+      "title": "Count non-UTF-8 names skipped at any sample point, not only at HEAD",
+      "layer": "app",
+      "deps": [],
+      "acs": [
+        "AC-05"
+      ],
+      "dod": "invalidNamesSkipped counts distinct invalid names skipped at any sample point; the report sentence says so; an end-to-end test with a non-UTF-8 file that exists only in the past shows the notice; cli.md §9.4 (and sad.md / data-model.md where the field is described) match.",
+      "files_hint": [
+        "src/pipeline/run.ts",
+        "src/report/tables.ts",
+        "test/unit/pipeline/run.test.ts",
+        "test/unit/report/tables.test.ts",
+        "test/integration/cli.run.test.ts",
+        "docs/features/lines-code-counter/contracts/cli.md"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t48-count-invalid-names-across-sample-points.md",
+      "status": "todo"
+    },
+    {
+      "id": "T49",
+      "title": "Tell a corrupt HEAD from an unborn one, and report only EACCES/EPERM as permission denied in the location probe",
+      "layer": "infra",
+      "deps": [
+        "T47"
+      ],
+      "acs": [
+        "AC-17",
+        "AC-19"
+      ],
+      "dod": "A HEAD whose commit object is missing gives the \"git could not read it\" reason, and \"no commits\" only when HEAD is unborn; a .git file pointing at a regular file gives NOT_A_CLONE (exit 8), not PERMISSION_DENIED; integration tests cover both.",
+      "files_hint": [
+        "src/git/repo.ts",
+        "test/integration/git/repo.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t49-repository-probe-corrupt-head-and-non-permission-errors.md",
+      "status": "todo"
+    },
+    {
+      "id": "T50",
+      "title": "Map a temp folder that cannot be created to PERMISSION_DENIED (exit 11)",
+      "layer": "infra",
+      "deps": [
+        "T49"
+      ],
+      "acs": [],
+      "dod": "TMPDIR pointing at a missing or unwritable folder gives one lcc: cannot write \"<tmpdir>\": <reason> line and exit 11 on the built CLI; cli.md §6 row 11 lists it.",
+      "files_hint": [
+        "src/git/tempDir.ts",
+        "src/cli/main.ts",
+        "test/integration/cli.run.test.ts",
+        "docs/features/lines-code-counter/contracts/cli.md"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t50-unusable-temp-directory-is-permission-denied.md",
+      "status": "todo"
+    },
+    {
+      "id": "T51",
+      "title": "Prove touchedPaths keeps names that start with a newline or a byte-order mark",
+      "layer": "tests",
+      "deps": [],
+      "acs": [
+        "AC-04"
+      ],
+      "dod": "A touchedPaths integration test asserts exact set membership for names starting with \\n and U+FEFF, and fails when the old leading-newline strip is put back.",
+      "files_hint": [
+        "test/integration/git/history.test.ts",
+        "test/helpers/fixtures.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t51-touched-paths-names-with-newline-or-bom.md",
+      "status": "todo"
+    },
+    {
+      "id": "T52",
+      "title": "Close the remaining proof gaps: internal error, git too old, usage errors, single commit, progress format, and the December value",
+      "layer": "tests",
+      "deps": [
+        "T50"
+      ],
+      "acs": [
+        "AC-09"
+      ],
+      "dod": "run() is unit-tested with a throwing fake (exit 1, one line, stack only with --verbose); the built CLI gives exit 7 with a fake old git on PATH and exit 2 for an extra positional and a bad --jobs; the single-commit yearly view is asserted incomplete end to end; formatProgress / createProgressPrinter are unit-tested; the browser test asserts the yearly total equals December's monthly total for 2022 and 2023; test-plan rows match what the tests prove.",
+      "files_hint": [
+        "test/unit/cli/main.test.ts",
+        "test/unit/cli/progressPrinter.test.ts",
+        "test/integration/cli.smoke.test.ts",
+        "test/browser/report.browser.test.ts",
+        "docs/features/lines-code-counter/test-plan.md"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t52-cli-proof-gaps-and-december-value.md",
+      "status": "todo"
+    },
+    {
+      "id": "T53",
+      "title": "Make the cadence test fail when the progress heartbeat is lost",
+      "layer": "tests",
+      "deps": [],
+      "acs": [],
+      "dod": "The cadence shim sleeps about 15 s on one git call, so the test fails with the setInterval heartbeat removed and passes with it.",
+      "files_hint": [
+        "test/integration/progress/cadence.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t53-cadence-test-needs-the-heartbeat.md",
+      "status": "todo"
+    },
+    {
+      "id": "T54",
+      "title": "Check inertness after every browser test in every describe",
+      "layer": "tests",
+      "deps": [],
+      "acs": [
+        "AC-16b"
+      ],
+      "dod": "Every browser test, including the same-name and nothing-counted tests, ends with the CSP, page-error and dialog check.",
+      "files_hint": [
+        "test/browser/report.browser.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t54-inertness-in-every-browser-describe.md",
+      "status": "todo"
+    },
+    {
+      "id": "T55",
+      "title": "Add the AC-16 claims to T16 and T17, and bring data-model.md, sad.md and ADR-0002 in line with the shipped behaviour",
+      "layer": "docs",
+      "deps": [
+        "T46",
+        "T47",
+        "T48",
+        "T49",
+        "T50",
+        "T51",
+        "T52",
+        "T53",
+        "T54"
+      ],
+      "acs": [
+        "AC-16",
+        "AC-10",
+        "AC-08"
+      ],
+      "dod": "T16 and T17 claim AC-16 in tasks.json and their task files; data-model.md keys sample_point by month_utc with a non-unique commit FK, states the spec §1 rule and says the embedded block holds the four views; sad.md and the ADR-0002 rule text describe re-blame on a blob change and binary re-judging on a .gitattributes change, the US-08 flow and §8 fail-closed order put the unreadable-clone check first, and the §11 src/pipeline risk row is closed.",
+      "files_hint": [
+        "docs/features/lines-code-counter/tasks.json",
+        "docs/features/lines-code-counter/tasks/t16-report-tables-and-run-settings.md",
+        "docs/features/lines-code-counter/tasks/t17-report-charts-and-view-switcher.md",
+        "docs/features/lines-code-counter/data-model.md",
+        "docs/features/lines-code-counter/sad.md",
+        "docs/adr/0002-structure-as-pipeline-with-ports-and-adapters.md"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t55-ac16-claims-data-model-and-sad-alignment.md",
+      "status": "todo"
     }
   ]
 }
