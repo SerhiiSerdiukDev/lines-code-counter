@@ -348,7 +348,8 @@
         "AC-03b",
         "AC-05",
         "AC-06",
-        "AC-15b"
+        "AC-15b",
+        "AC-16"
       ],
       "dod": "Unit tests on a literal ReportModel prove both tables with counts, shares and author email (AC-03, AC-03b), the patterns-in-effect list with sources and binary count (AC-05, AC-06) and the alias-override rows (AC-15b).",
       "files_hint": [
@@ -370,7 +371,8 @@
         "AC-08",
         "AC-09b",
         "AC-11",
-        "AC-12"
+        "AC-12",
+        "AC-16"
       ],
       "dod": "Unit tests on the rendered HTML prove the line and stacked-column chart sections with granularity and dimension toggles, Chart.js inlined once from node_modules, and the switcher script hashed in the CSP (AC-08, AC-09b, AC-11, AC-12 markup).",
       "files_hint": [
@@ -1171,10 +1173,10 @@
         "docs/features/lines-code-counter/tasks/t17-report-charts-and-view-switcher.md",
         "docs/features/lines-code-counter/data-model.md",
         "docs/features/lines-code-counter/sad.md",
-        "docs/adr/0002-structure-as-pipeline-with-ports-and-adapters.md"
+        "docs/features/lines-code-counter/adr/0002-re-blame-only-paths-touched-since-the-previous-sample-point.md"
       ],
       "file": "docs/features/lines-code-counter/tasks/t55-ac16-claims-data-model-and-sad-alignment.md",
-      "status": "todo"
+      "status": "done"
     }
   ]
 }

@@ -62,6 +62,6 @@
 | [T52](./t52-cli-proof-gaps-and-december-value.md) | Close the remaining proof gaps: internal error, git too old, usage errors, single commit, progress format, and the December value | tests | Serhii Serdiuk | M | T50 | done | COMMIT |
 | [T53](./t53-cadence-test-needs-the-heartbeat.md) | Make the cadence test fail when the progress heartbeat is lost | tests | Serhii Serdiuk | S | — | done | COMMIT |
 | [T54](./t54-inertness-in-every-browser-describe.md) | Check inertness after every browser test in every describe | tests | Serhii Serdiuk | S | — | done | COMMIT |
-| [T55](./t55-ac16-claims-data-model-and-sad-alignment.md) | Add the AC-16 claims to T16 and T17, and bring data-model.md, sad.md and ADR-0002 in line with the shipped behaviour | docs | Serhii Serdiuk | M | T46, T47, T48, T49, T50, T51, T52, T53, T54 | todo | — |
+| [T55](./t55-ac16-claims-data-model-and-sad-alignment.md) | Add the AC-16 claims to T16 and T17, and bring data-model.md, sad.md and ADR-0002 in line with the shipped behaviour | docs | Serhii Serdiuk | M | T46, T47, T48, T49, T50, T51, T52, T53, T54 | done | COMMIT |
 
 **Total:** 55 tasks (T23–T34 are review follow-ups from `_review/review-2026-12-05.md`, T35–T45 from `_review/review-2026-12-06.md`, T46–T55 from `_review/review-2026-12-06-2.md`), ~39 person-days (S = ½ day, M = L = 1 day; every task ≤ 1 day).

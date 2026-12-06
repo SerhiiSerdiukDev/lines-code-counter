@@ -2,7 +2,7 @@
 status: Accepted
 owner: "Serhii Serdiuk"
 reviewers: []
-updated_at: "2026-12-05"
+updated_at: "2026-12-06"
 feature_size: "L"
 ticket: ""
 ---
@@ -37,7 +37,7 @@ The over-time charts need the composition at one sample point per month along th
 The rule, stated for the implementation:
 
 - The first sample point blames every counted path.
-- At each later point, a path is blamed again when it is counted at this point and either it was not counted at the previous point or it is in the touched set for the interval. Otherwise its counts are carried over.
+- At each later point, a path is blamed again when it is counted at this point and it was not counted at the previous point, it is in the touched set for the interval, or its blob differs from the previous point's. Otherwise its counts are carried over. (Amended 2026-12-06: the blob comparison is a safety net for a name the touched list could miss, such as one starting with a newline or a byte-order mark; it re-blames only paths whose content really changed, so the figures stay exact and the cost barely moves. Review 2026-12-06 G-01, review 2026-12-06-2 H-13.)
 - A path that leaves the counted set is dropped from the carried state.
 - Per path, the carried state is a map from commit SHA to line count, not per-line data.
 

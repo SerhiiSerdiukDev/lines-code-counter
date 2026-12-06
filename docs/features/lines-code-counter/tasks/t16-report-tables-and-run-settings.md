@@ -4,7 +4,7 @@ title: "Render the composition tables, the ignore patterns in effect, the binary
 layer: "ui"
 deps: ["T15"]
 blocks: ["T18"]
-acs: ["AC-03", "AC-03b", "AC-05", "AC-06", "AC-15b"]
+acs: ["AC-03", "AC-03b", "AC-05", "AC-06", "AC-15b", "AC-16"]
 files_hint: ["src/report/tables.ts", "src/report/format.ts", "test/unit/report/tables.test.ts"]
 owner: "Serhii Serdiuk"
 estimate: "S"
@@ -121,6 +121,14 @@ No DB changes.
 > **Then** the alias list wins: the address's lines are counted for the person the alias list names, and the report notes that the alias list overrode the repository's own mapping for that address
 >
 > — `spec.md §5, AC-15b, verbatim` · full text: [spec.md](../spec.md)
+
+### AC-16 — happy path
+
+> **Given** any report the tool produced
+> **When** the team lead or anyone they share it with reads the author table and the author charts
+> **Then** the report states next to them that a line is counted for whoever last changed it, that the figures describe the codebase's composition, and that they are not a measure of anyone's productivity or contribution; and the report's first screen states that it contains contributors' names and email addresses and is meant for internal use
+>
+> — `spec.md §5, AC-16, verbatim` · full text: [spec.md](../spec.md) · claimed here for the framing beside the author table (`src/report/tables.ts`) (review 2026-12-06-2, H-10)
 
 ## Checklist
 

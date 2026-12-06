@@ -5,13 +5,13 @@ layer: "docs"
 deps: ["T46", "T47", "T48", "T49", "T50", "T51", "T52", "T53", "T54"]
 blocks: []
 acs: ["AC-16", "AC-10", "AC-08"]
-files_hint: ["docs/features/lines-code-counter/tasks.json", "docs/features/lines-code-counter/tasks/t16-report-tables-and-run-settings.md", "docs/features/lines-code-counter/tasks/t17-report-charts-and-view-switcher.md", "docs/features/lines-code-counter/data-model.md", "docs/features/lines-code-counter/sad.md", "docs/adr/0002-structure-as-pipeline-with-ports-and-adapters.md"]
+files_hint: ["docs/features/lines-code-counter/tasks.json", "docs/features/lines-code-counter/tasks/t16-report-tables-and-run-settings.md", "docs/features/lines-code-counter/tasks/t17-report-charts-and-view-switcher.md", "docs/features/lines-code-counter/data-model.md", "docs/features/lines-code-counter/sad.md", "docs/features/lines-code-counter/adr/0002-re-blame-only-paths-touched-since-the-previous-sample-point.md"]
 owner: "Serhii Serdiuk"
 estimate: "M"
 source: "review-2026-12-06-2"
 findings: ["H-10", "H-12", "H-13"]
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 <!-- Follow-up task from the review gate. The findings below are copied verbatim from
 docs/features/lines-code-counter/_review/review-2026-12-06-2.md; the review file wins over this snapshot. -->
