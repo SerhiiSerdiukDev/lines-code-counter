@@ -5,7 +5,8 @@
  * from an empty work tree with attributes read from the commit being sampled, so an uncommitted
  * `.gitattributes` never counts (AC-21). It also runs against a shadow git directory that borrows
  * the repository's objects, so neither `.git/info/attributes` nor a repository-local
- * `core.attributesFile` can change the judgement (review G-06).
+ * `core.attributesFile` can change the judgement (review G-06), while the repository's own
+ * `core.bigFileThreshold` and `diff.<driver>.binary` still do (review H-03).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { devNull } from 'node:os';
@@ -19,38 +20,44 @@ export async function emptyTreeSha(root: string): Promise<string> {
   return (await runGit(['hash-object', '-t', 'tree', devNull], { cwd: root })).trim();
 }
 
-const shadows = new Map<string, Promise<string>>();
+/** A shadow git directory and the empty work tree it sits in, made once per run by the caller. */
+export interface ShadowGitDir {
+  readonly gitDir: string;
+  readonly workTree: string;
+}
+
+/** The repository-local keys that still decide what is binary (sad.md §8, review H-03). */
+const BINARY_KEYS = String.raw`^(core\.bigfilethreshold|diff\..+\.binary)$`;
 
 /**
- * A git directory inside the run's empty work tree that holds no configuration, no `info/` and no
- * refs, and reads the repository's objects through `objects/info/alternates`. Made once per run.
+ * Makes a git directory inside the run's empty work tree that holds no `info/` and no refs, and
+ * reads the repository's objects through `objects/info/alternates`. Its configuration holds the
+ * object format plus the repository's own `core.bigFileThreshold` and `diff.<driver>.binary`
+ * values, so only `.git/info/attributes` and a local `core.attributesFile` are shut out (review
+ * G-06, H-03). The caller makes one per run and removes it with the work tree (review H-15).
  */
-function shadowGitDir(root: string, emptyWorkTree: string): Promise<string> {
-  const key = `${emptyWorkTree}\0${root}`;
-  let made = shadows.get(key);
-  if (made === undefined) {
-    made = (async () => {
-      const lines = (await runGit(['rev-parse', '--path-format=absolute', '--git-common-dir', '--show-object-format'], { cwd: root }))
-        .trim()
-        .split('\n');
-      const [commonDir = '', format = 'sha1'] = lines;
-      const dir = join(emptyWorkTree, '.lcc-shadow-git');
-      mkdirSync(join(dir, 'objects', 'info'), { recursive: true });
-      mkdirSync(join(dir, 'refs'), { recursive: true });
-      writeFileSync(join(dir, 'HEAD'), 'ref: refs/heads/lcc\n');
-      writeFileSync(
-        join(dir, 'config'),
-        format === 'sha1'
-          ? '[core]\n\trepositoryformatversion = 0\n'
-          : `[core]\n\trepositoryformatversion = 1\n[extensions]\n\tobjectformat = ${format}\n`,
-      );
-      writeFileSync(join(dir, 'objects', 'info', 'alternates'), `${join(commonDir, 'objects')}\n`);
-      return dir;
-    })();
-    made.catch(() => shadows.delete(key));
-    shadows.set(key, made);
+export async function createShadowGitDir(root: string, commonDir: string, emptyWorkTree: string): Promise<ShadowGitDir> {
+  const format = (await runGit(['rev-parse', '--show-object-format'], { cwd: root })).trim() || 'sha1';
+  const keys: [string, string][] = [];
+  await streamGit(['config', '-z', '--get-regexp', BINARY_KEYS], { cwd: root, separator: '\0', okExitCodes: [1] }, (record) => {
+    const newline = record.indexOf('\n');
+    if (newline > 0) keys.push([record.slice(0, newline), record.slice(newline + 1)]);
+  });
+  const gitDir = join(emptyWorkTree, '.lcc-shadow-git');
+  mkdirSync(join(gitDir, 'objects', 'info'), { recursive: true });
+  mkdirSync(join(gitDir, 'refs'), { recursive: true });
+  writeFileSync(join(gitDir, 'HEAD'), 'ref: refs/heads/lcc\n');
+  writeFileSync(
+    join(gitDir, 'config'),
+    format === 'sha1'
+      ? '[core]\n\trepositoryformatversion = 0\n'
+      : `[core]\n\trepositoryformatversion = 1\n[extensions]\n\tobjectformat = ${format}\n`,
+  );
+  writeFileSync(join(gitDir, 'objects', 'info', 'alternates'), `${join(commonDir, 'objects')}\n`);
+  for (const [key, value] of keys) {
+    await runGit(['config', '--file', join(gitDir, 'config'), '--replace-all', key, value], { cwd: emptyWorkTree });
   }
-  return made;
+  return { gitDir, workTree: emptyWorkTree };
 }
 
 /** Keeps one git command line well under every platform's argument limit. */
@@ -81,11 +88,11 @@ export async function binaryPaths(
   root: string,
   sha: CommitSha,
   paths: readonly RelPath[] | undefined,
-  emptyWorkTree: string,
+  shadow: ShadowGitDir,
 ): Promise<Set<RelPath>> {
   const binary = new Set<RelPath>();
   if (paths?.length === 0) return binary;
-  const gitDir = await shadowGitDir(root, emptyWorkTree);
+  const { gitDir, workTree: emptyWorkTree } = shadow;
   const emptyTree = await emptyTreeSha(root);
   for (const pathspecs of paths === undefined ? [[]] : chunks(paths)) {
     await streamGit(

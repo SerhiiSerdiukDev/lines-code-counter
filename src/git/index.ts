@@ -1,7 +1,7 @@
 // git — typed adapter over the system `git` CLI. Argument arrays only, never a shell string.
 // Read-only to the analysed repo: no checkout, no worktree writes. Satisfies pipeline's GitPort
 // once bound in src/cli/main.ts.
-export { binaryPaths, emptyTreeSha } from './binary.js';
+export { binaryPaths, createShadowGitDir, emptyTreeSha, type ShadowGitDir } from './binary.js';
 export { blameCounts } from './blame.js';
 export { readTimeline } from './history.js';
 export type { TimelineCommit } from './history.js';

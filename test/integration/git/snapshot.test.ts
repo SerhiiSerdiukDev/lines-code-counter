@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { binaryPaths } from '../../../src/git/binary.js';
+import { binaryPaths, createShadowGitDir, type ShadowGitDir } from '../../../src/git/binary.js';
 import { blameCounts } from '../../../src/git/blame.js';
 import { lfsPointers } from '../../../src/git/lfs.js';
 import { createEmptyWorkTree, removeEmptyWorkTree } from '../../../src/git/tempDir.js';
@@ -34,9 +34,10 @@ function plainBlame(dir: string, sha: string, path: string): Map<string, number>
 describe('git/tree, binary, lfs, blame', () => {
   let repo: TempRepo;
   let empty: string;
+  let shadow: ShadowGitDir;
   const sha: Record<string, string> = {};
 
-  beforeAll(() => {
+  beforeAll(async () => {
     repo = createTempRepo();
     mkdirSync(join(repo.dir, 'dir with space'));
     sha.c1 = repo.commit(
@@ -57,6 +58,7 @@ describe('git/tree, binary, lfs, blame', () => {
     // A dirty .gitattributes that would make *.txt and *.ts binary — must not count (AC-21).
     writeFileSync(join(repo.dir, '.gitattributes'), '*.txt binary\n*.ts binary\n');
     empty = createEmptyWorkTree();
+    shadow = await createShadowGitDir(repo.dir, join(repo.dir, '.git'), empty);
   });
 
   afterAll(() => {
@@ -74,23 +76,23 @@ describe('git/tree, binary, lfs, blame', () => {
   });
 
   it('reports git-binary files with no pattern involved, ignoring a dirty .gitattributes (AC-05, AC-21)', async () => {
-    const first = await binaryPaths(repo.dir, sha.c1 ?? '', undefined, empty);
+    const first = await binaryPaths(repo.dir, sha.c1 ?? '', undefined, shadow);
     expect([...first]).toEqual(['raw.dat']);
-    const changed = await binaryPaths(repo.dir, sha.c2 ?? '', ['a.ts'], empty);
+    const changed = await binaryPaths(repo.dir, sha.c2 ?? '', ['a.ts'], shadow);
     expect(changed.size).toBe(0);
-    expect((await binaryPaths(repo.dir, sha.c2 ?? '', [], empty)).size).toBe(0);
+    expect((await binaryPaths(repo.dir, sha.c2 ?? '', [], shadow)).size).toBe(0);
   });
 
   it('honours a committed .gitattributes at the pinned commit', async () => {
     const c3 = repo.commit({ '.gitattributes': 'notes.txt binary\n', 'notes.txt': 'plain text 2\n' }, { author: ada, date: '2024-03-01T00:00:00Z', message: 'attrs' });
-    expect([...(await binaryPaths(repo.dir, c3, ['notes.txt', '.gitattributes'], empty))]).toEqual(['notes.txt']);
+    expect([...(await binaryPaths(repo.dir, c3, ['notes.txt', '.gitattributes'], shadow))]).toEqual(['notes.txt']);
     writeFileSync(join(repo.dir, '.gitattributes'), '*.txt binary\n*.ts binary\n');
   });
 
   it('judges a file on its own content: binary turned text is text, literal pathspecs only (F-01)', async () => {
     const c4 = repo.commit({ 'raw.dat': 'now text\n', 'odd[*].dat': 'a\u0000b' }, { author: ada, date: '2024-03-02T00:00:00Z', message: 'raw is text' });
-    expect([...(await binaryPaths(repo.dir, c4, ['raw.dat', 'odd[*].dat'], empty))]).toEqual(['odd[*].dat']);
-    expect((await binaryPaths(repo.dir, c4, ['odd*'], empty)).size).toBe(0);
+    expect([...(await binaryPaths(repo.dir, c4, ['raw.dat', 'odd[*].dat'], shadow))]).toEqual(['odd[*].dat']);
+    expect((await binaryPaths(repo.dir, c4, ['odd*'], shadow)).size).toBe(0);
   });
 
   it('finds LFS pointers by probing small blobs only', async () => {

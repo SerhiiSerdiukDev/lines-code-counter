@@ -5,12 +5,14 @@
  * mapped exit code. Never calls process.exit.
  */
 import { readFileSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
   binaryPaths,
   blameCounts,
   createEmptyWorkTree,
+  createShadowGitDir,
   ignoreRevsArgs,
   lfsPointers,
   listTree,
@@ -19,6 +21,8 @@ import {
   readIdentities,
   readTimeline,
   removeEmptyWorkTree,
+  type RepositoryInfo,
+  type ShadowGitDir,
   touchedPaths,
 } from '../git/index.js';
 import type { Clock, GitPort, OutputPort } from '../pipeline/index.js';
@@ -71,12 +75,18 @@ export async function run(argv: readonly string[], io: Io = defaultIo): Promise<
   };
   const emptyDir = (): string => (emptyWorkTree ??= fresh());
   const pinDir = (): string => (pinFolder ??= fresh());
+  // The binary check's shadow git directory lives inside the empty work tree, so cleanup removes
+  // it with that folder; it is made once per run, never cached across runs (review H-15).
+  let shadow: Promise<ShadowGitDir> | undefined;
+  const shadowDir = (root: string, commonDir: string): Promise<ShadowGitDir> =>
+    (shadow ??= createShadowGitDir(root, commonDir, emptyDir()));
   const cleanup = (): void => {
     cleanedUp = true;
     if (emptyWorkTree !== undefined) removeEmptyWorkTree(emptyWorkTree);
     if (pinFolder !== undefined) removeEmptyWorkTree(pinFolder);
     emptyWorkTree = undefined;
     pinFolder = undefined;
+    shadow = undefined;
     removePendingTemps();
   };
   cleanups.add(cleanup);
@@ -96,14 +106,17 @@ export async function run(argv: readonly string[], io: Io = defaultIo): Promise<
     const { options } = parsed;
     const configText = options.configPath === undefined ? undefined : readConfigBytes(options.configPath);
 
+    // The repository found by preflight; the binary check takes its common dir from it (review H-15).
+    let repository: RepositoryInfo | undefined;
     const git: GitPort = {
       probeVersion: () => probeGitVersion(),
-      probeRepository,
+      probeRepository: async (path) => (repository = await probeRepository(path)),
       readTimeline,
       readIdentities: (root, headSha) => readIdentities(root, headSha, emptyDir()),
       touchedPaths,
       listTree,
-      binaryPaths: (root, sha, paths) => binaryPaths(root, sha, paths, emptyDir()),
+      binaryPaths: async (root, sha, paths) =>
+        binaryPaths(root, sha, paths, await shadowDir(root, repository?.commonDir ?? join(root, '.git'))),
       lfsPointers,
       blameCounts,
     };

@@ -1020,7 +1020,7 @@
         "docs/features/lines-code-counter/sad.md"
       ],
       "file": "docs/features/lines-code-counter/tasks/t47-binary-shadow-keeps-local-binary-keys-per-run.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T48",
