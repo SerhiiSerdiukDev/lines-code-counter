@@ -765,6 +765,221 @@
       ],
       "file": "docs/features/lines-code-counter/tasks/t34-end-to-end-stops-and-traceability.md",
       "status": "done"
+    },
+    {
+      "id": "T35",
+      "title": "Re-blame changed files whose names start with a newline or a byte-order mark",
+      "layer": "infra",
+      "deps": [],
+      "acs": [
+        "AC-04"
+      ],
+      "dod": "A file named \"\\nnl.ts\" or \"\\ufeffbom.ts\" edited by a second author at a later sample point is re-blamed; the fidelity fixture holds both names and lcc's figures equal git blame's; a path is also re-blamed when its blob differs from the previous sample point.",
+      "files_hint": [
+        "src/git/touched.ts",
+        "src/git/run.ts",
+        "src/pipeline/run.ts",
+        "test/helpers/fixtures.ts",
+        "test/integration/fidelity/fidelity.test.ts",
+        "test/unit/pipeline/run.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t35-re-blame-names-with-newline-or-bom.md",
+      "status": "todo"
+    },
+    {
+      "id": "T36",
+      "title": "Map ENOTDIR and ELOOP thrown synchronously by spawn to GIT_MISSING",
+      "layer": "infra",
+      "deps": [
+        "T35"
+      ],
+      "acs": [
+        "AC-20"
+      ],
+      "dod": "PATH set to a regular file and a self-referencing git symlink each give the GIT_MISSING line and exit 6, proven by integration tests; both spawn calls catch synchronous throws.",
+      "files_hint": [
+        "src/git/run.ts",
+        "test/integration/git/run.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t36-spawn-sync-errors.md",
+      "status": "todo"
+    },
+    {
+      "id": "T37",
+      "title": "Report a repository folder that cannot be entered and an unreadable HEAD, objects or refs as PERMISSION_DENIED",
+      "layer": "infra",
+      "deps": [
+        "T36"
+      ],
+      "acs": [
+        "AC-19",
+        "AC-20"
+      ],
+      "dod": "A 0644 clone folder, and chmod 000 on .git/HEAD, .git/objects or .git/refs, each give PERMISSION_DENIED (exit 11) naming the location, on the adapter and the built CLI (skipped as root); spawnError maps to GIT_MISSING only when the cwd is an accessible folder.",
+      "files_hint": [
+        "src/git/repo.ts",
+        "src/git/run.ts",
+        "test/integration/git/repo.test.ts",
+        "test/integration/safety/safety.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t37-unreadable-locations-are-permission-denied.md",
+      "status": "todo"
+    },
+    {
+      "id": "T38",
+      "title": "Pin every configured ignore-revs file, resolve a committed symlink, and settle the pinning before the walk",
+      "layer": "infra",
+      "deps": [
+        "T37"
+      ],
+      "acs": [
+        "AC-21"
+      ],
+      "dod": "config --get-all with empty-value reset is honoured and each committed copy is pinned in order; a .git-blame-ignore-revs symlink resolves inside HEAD; ignoreRevsArgs is awaited before runAnalysis and its failure is one lcc: line with exit 12 naming HEAD's month and SHA; no folder is created after cleanup; a private TMPDIR is empty after success, failure and an ignore-revs run.",
+      "files_hint": [
+        "src/git/ignoreRevs.ts",
+        "src/cli/main.ts",
+        "test/integration/git/ignoreRevs.test.ts",
+        "test/integration/cli.run.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t38-ignore-revs-all-values-and-settled-up-front.md",
+      "status": "todo"
+    },
+    {
+      "id": "T39",
+      "title": "Keep .git/info/attributes and a repository-local core.attributesFile from changing the figures",
+      "layer": "infra",
+      "deps": [
+        "T38"
+      ],
+      "acs": [
+        "AC-21"
+      ],
+      "dod": "With *.ts binary in .git/info/attributes, or in a file named by a local core.attributesFile, the report is byte-identical to the run without them, proven by integration tests.",
+      "files_hint": [
+        "src/git/binary.ts",
+        "src/git/run.ts",
+        "test/integration/git/binary.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t39-shut-out-repository-local-attributes.md",
+      "status": "todo"
+    },
+    {
+      "id": "T40",
+      "title": "Write the report through a fixed-length temp name and map ENAMETOOLONG, EDQUOT and EFBIG",
+      "layer": "infra",
+      "deps": [],
+      "acs": [
+        "AC-02b"
+      ],
+      "dod": "A 240-byte target name writes the report; the temp name is .lcc-<16 hex>.tmp in the target folder; ENAMETOOLONG, EDQUOT and EFBIG map to PERMISSION_DENIED cannot write.",
+      "files_hint": [
+        "src/report/output.ts",
+        "test/integration/report/output.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t40-fixed-length-temp-name.md",
+      "status": "todo"
+    },
+    {
+      "id": "T41",
+      "title": "Show each line series' dash in the legend and replace the two faint palette colours",
+      "layer": "ui",
+      "deps": [],
+      "acs": [],
+      "dod": "Line-chart legend items use pointStyle 'line' and differ in lineDash, asserted in the browser suite; every palette colour has at least 3:1 contrast on white, asserted in a unit test.",
+      "files_hint": [
+        "src/report/viewSwitcher.ts",
+        "test/browser/report.browser.test.ts",
+        "test/unit/report/viewSwitcher.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t41-legend-dash-and-palette-contrast.md",
+      "status": "todo"
+    },
+    {
+      "id": "T42",
+      "title": "Check every browser test for inertness, not only the first page load",
+      "layer": "tests",
+      "deps": [
+        "T41"
+      ],
+      "acs": [
+        "AC-16b"
+      ],
+      "dod": "The __csp, pageErrors, consoleErrors, external and dialogs assertions run in an afterEach before the next reload, so each test is checked whatever the order.",
+      "files_hint": [
+        "test/browser/report.browser.test.ts"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t42-inertness-after-every-browser-test.md",
+      "status": "todo"
+    },
+    {
+      "id": "T43",
+      "title": "Close the end-to-end proof gaps for AC-02c, AC-13, AC-14, AC-15 and AC-17, and fix the AC claims",
+      "layer": "tests",
+      "deps": [
+        "T38"
+      ],
+      "acs": [
+        "AC-02c",
+        "AC-13",
+        "AC-14",
+        "AC-15",
+        "AC-17"
+      ],
+      "dod": "The alias name is unique and asserted in the author row and series label; a built-CLI run with no -c folds a-old@ into a@; the AC-15 stop asserts both people; the AC-02c stop asserts no default report and an unchanged repository; the missing-folder stop runs on the built CLI; T21 lists AC-15, and the AC-02c claim moves from T18 to T19 and T21.",
+      "files_hint": [
+        "test/helpers/fixtures.ts",
+        "test/integration/fidelity/fidelity.test.ts",
+        "test/integration/safety/safety.test.ts",
+        "test/integration/cli.run.test.ts",
+        "docs/features/lines-code-counter/tasks.json",
+        "docs/features/lines-code-counter/tasks/"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t43-end-to-end-proof-gaps.md",
+      "status": "todo"
+    },
+    {
+      "id": "T44",
+      "title": "Measure the progress cadence on a slowed built-CLI run, opt-in and on a schedule",
+      "layer": "tests",
+      "deps": [
+        "T43"
+      ],
+      "acs": [],
+      "dod": "An opt-in test (env flag) runs the built CLI with a slow git shim for about 25 s and asserts no gap over 10 s between progress lines after the 10 s mark; a scheduled and manually triggered CI workflow runs it.",
+      "files_hint": [
+        "test/integration/progress/cadence.test.ts",
+        ".github/workflows/cadence.yml"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t44-progress-cadence-measurement.md",
+      "status": "todo"
+    },
+    {
+      "id": "T45",
+      "title": "Bring cli.md, sad.md, data-model.md and test-plan.md in line with the follow-up behaviour",
+      "layer": "docs",
+      "deps": [
+        "T35",
+        "T36",
+        "T37",
+        "T38",
+        "T39",
+        "T40",
+        "T41",
+        "T42",
+        "T43",
+        "T44"
+      ],
+      "acs": [],
+      "dod": "cli.md §5 (sampling-only counts, no rendering phase), §6 row 8 reasons, §7 PERMISSION_DENIED cases, §9.2 D5 label and §9.4 empty state; sad.md and data-model.md record the ignore-revs temp folder, invalidNamesSkipped, D5 and the git isolation sources; test-plan.md has a row for every follow-up behaviour and the D5 wording.",
+      "files_hint": [
+        "docs/features/lines-code-counter/contracts/cli.md",
+        "docs/features/lines-code-counter/sad.md",
+        "docs/features/lines-code-counter/data-model.md",
+        "docs/features/lines-code-counter/test-plan.md"
+      ],
+      "file": "docs/features/lines-code-counter/tasks/t45-contract-and-document-alignment.md",
+      "status": "todo"
     }
   ]
 }

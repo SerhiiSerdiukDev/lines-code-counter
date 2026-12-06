@@ -42,5 +42,16 @@
 | [T32](./t32-empty-report-and-chartjs-licence.md) | Explain an empty report instead of drawing blank charts, and carry Chart.js's full licence | ui | Serhii Serdiuk | S | T24 | done | COMMIT |
 | [T33](./t33-browser-suite-and-chart-accessibility.md) | Make the browser suite order-independent, cover the missing switch paths and give the charts accessible labels | tests | Serhii Serdiuk | M | T25, T32 | done | COMMIT |
 | [T34](./t34-end-to-end-stops-and-traceability.md) | Run every US-08 stop on the built CLI with the read-only check, and close the AC-07 and git-minimum documentation gaps | tests | Serhii Serdiuk | M | T29, T31 | done | COMMIT |
+| [T35](./t35-re-blame-names-with-newline-or-bom.md) | Re-blame changed files whose names start with a newline or a byte-order mark | infra | Serhii Serdiuk | S | — | todo | — |
+| [T36](./t36-spawn-sync-errors.md) | Map ENOTDIR and ELOOP thrown synchronously by spawn to GIT_MISSING | infra | Serhii Serdiuk | S | T35 | todo | — |
+| [T37](./t37-unreadable-locations-are-permission-denied.md) | Report a repository folder that cannot be entered and an unreadable HEAD, objects or refs as PERMISSION_DENIED | infra | Serhii Serdiuk | M | T36 | todo | — |
+| [T38](./t38-ignore-revs-all-values-and-settled-up-front.md) | Pin every configured ignore-revs file, resolve a committed symlink, and settle the pinning before the walk | infra | Serhii Serdiuk | M | T37 | todo | — |
+| [T39](./t39-shut-out-repository-local-attributes.md) | Keep .git/info/attributes and a repository-local core.attributesFile from changing the figures | infra | Serhii Serdiuk | M | T38 | todo | — |
+| [T40](./t40-fixed-length-temp-name.md) | Write the report through a fixed-length temp name and map ENAMETOOLONG, EDQUOT and EFBIG | infra | Serhii Serdiuk | S | — | todo | — |
+| [T41](./t41-legend-dash-and-palette-contrast.md) | Show each line series' dash in the legend and replace the two faint palette colours | ui | Serhii Serdiuk | S | — | todo | — |
+| [T42](./t42-inertness-after-every-browser-test.md) | Check every browser test for inertness, not only the first page load | tests | Serhii Serdiuk | S | T41 | todo | — |
+| [T43](./t43-end-to-end-proof-gaps.md) | Close the end-to-end proof gaps for AC-02c, AC-13, AC-14, AC-15 and AC-17, and fix the AC claims | tests | Serhii Serdiuk | M | T38 | todo | — |
+| [T44](./t44-progress-cadence-measurement.md) | Measure the progress cadence on a slowed built-CLI run, opt-in and on a schedule | tests | Serhii Serdiuk | S | T43 | todo | — |
+| [T45](./t45-contract-and-document-alignment.md) | Bring cli.md, sad.md, data-model.md and test-plan.md in line with the follow-up behaviour | docs | Serhii Serdiuk | M | T35, T36, T37, T38, T39, T40, T41, T42, T43, T44 | todo | — |
 
-**Total:** 34 tasks (T23–T34 are review follow-ups from `_review/review-2026-12-05.md`), ~26 person-days (S = ½ day, M = L = 1 day; every task ≤ 1 day).
+**Total:** 45 tasks (T23–T34 are review follow-ups from `_review/review-2026-12-05.md`, T35–T45 from `_review/review-2026-12-06.md`), ~33 person-days (S = ½ day, M = L = 1 day; every task ≤ 1 day).
