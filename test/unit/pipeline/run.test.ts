@@ -120,6 +120,13 @@ describe('pipeline/run — runAnalysis (ADR-0002)', () => {
     expect(blamed.filter((b) => b.endsWith('b.md'))).toHaveLength(2);
   });
 
+  it('re-blames a path whose blob changed even when the touched list misses its name (review G-01)', async () => {
+    const { git, blamed } = fakeGit({ touchedPaths: () => Promise.resolve(new Set<string>()) });
+    await runAnalysis(PRE, git, opts());
+    expect(blamed).toContain('2:a.ts');
+    expect(blamed).not.toContain('3:a.ts');
+  });
+
   it('adds the sample point to a failing git command (GIT_FAILED)', async () => {
     const { git } = fakeGit({
       blameCounts: (_r, sha) =>

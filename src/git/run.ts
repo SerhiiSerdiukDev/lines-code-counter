@@ -113,7 +113,7 @@ export function streamGit(args: readonly string[], opts: GitOptions, onLine: (li
       if (stderr.length < 64 * 1024) stderr += chunk;
     });
     const separator = (opts.separator ?? '\n').charCodeAt(0);
-    const strict = opts.onInvalidUtf8 === undefined ? undefined : new TextDecoder('utf-8', { fatal: true });
+    const strict = opts.onInvalidUtf8 === undefined ? undefined : new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
     let pending: Buffer = Buffer.alloc(0);
     const emit = (raw: Buffer): void => {
       if (settled) return;

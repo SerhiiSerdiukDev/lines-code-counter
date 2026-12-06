@@ -166,7 +166,10 @@ export async function runAnalysis(pre: PreflightResult, git: GitPort, settings: 
             prevSha === undefined
               ? new Set<RelPath>()
               : await atPoint(month, sha, undefined, () => git.touchedPaths(repo.root, prevSha ?? '', sha));
-          const toBlame = counted.filter((e) => !carried.has(e.path) || touched.has(e.path)).map((e) => e.path);
+          // A path whose blob changed is re-blamed even if the touched list missed its name (review G-01).
+          const toBlame = counted
+            .filter((e) => !carried.has(e.path) || touched.has(e.path) || blobs.get(e.path) !== prevBlobs.get(e.path))
+            .map((e) => e.path);
 
           let blamedCount = 0;
           progress.report({ phase: 'sampling', counts: [step, { done: 0, total: toBlame.length, unit: 'paths blamed' }] });

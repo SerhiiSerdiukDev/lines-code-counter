@@ -129,6 +129,9 @@ describe('figure fidelity (QG-1, ADR-0002, ADR-0003)', () => {
     const ts = data.views.monthlyFileType.series.find((x) => x.key === '.ts')?.values ?? [];
     const at = (month: string): number => ts[view.periods.indexOf(month)] ?? -1;
     expect(at('2023-09') - at('2023-08')).toBe(2);
+    // The newline- and BOM-named files gain two lines each from Other User in 2024-01 (review G-01).
+    const b = view.series.find((x) => x.key === 'b@example.test')?.values ?? [];
+    expect(b[view.periods.indexOf('2024-01')]! - b[view.periods.indexOf('2023-12')]!).toBe(4);
     view.periods.forEach((_, i) => {
       const reported = new Map(view.series.map((s) => [s.key, s.values[i] ?? 0]));
       const expected = truth.byAuthor[i] ?? new Map<string, number>();

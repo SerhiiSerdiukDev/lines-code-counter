@@ -10,6 +10,10 @@ export const OTHER_USER: Author = { name: 'Other User', email: 'b@example.test' 
 export const OTHER_ALIAS: Author = { name: 'O. User (laptop)', email: 'c@example.test' };
 export const SHARED: Author = { name: 'Shared Box', email: 'd@example.test' };
 
+/** File names that start with a newline and with U+FEFF (review G-01). */
+export const NEWLINE_NAME = 'src/\nnl.ts';
+export const BOM_NAME = '\ufeffbom.ts';
+
 /** The alias list the fidelity runs pass with --config. */
 export const FIDELITY_CONFIG = {
   aliases: [{ name: 'Other User', emails: ['b@example.test', 'c@example.test', 'd@example.test'] }],
@@ -53,7 +57,8 @@ const lines = (...xs: string[]): string => `${xs.join('\n')}\n`;
 /**
  * A multi-year history (2022-11 … 2024-02, with gap months) holding merges with and without net
  * change, a rename, a delete-and-re-add, a revert, side-branch edits, noise files, a binary file
- * that becomes text, a symlink that becomes a binary file, a committed
+ * that becomes text, a symlink that becomes a binary file, names starting with a newline or a
+ * byte-order mark that change later, a committed
  * .mailmap and authors merged by mailmap only, by alias list only, and overridden by the alias list.
  */
 export function buildFidelityRepo(): TempRepo {
@@ -112,6 +117,11 @@ export function buildFidelityRepo(): TempRepo {
   });
 
   commit(repo, OTHER_ALIAS, '2023-10-01T09:00:00Z', 're-add util', { 'src/util.ts': lines('u1', 'U2 again', 'u3') });
+  // Names starting with a newline and with a byte-order mark, edited at a later point (review G-01).
+  commit(repo, TEST_USER, '2023-10-15T09:00:00Z', 'odd names', {
+    [NEWLINE_NAME]: lines('n1', 'n2', 'n3'),
+    [BOM_NAME]: lines('m1', 'm2', 'm3'),
+  });
 
   // Revert an earlier commit.
   gitAs(repo, TEST_USER, '2023-12-05T09:00:00Z', ['revert', '--no-edit', reverted]);
@@ -120,6 +130,10 @@ export function buildFidelityRepo(): TempRepo {
   commit(repo, TEST_USER, '2024-01-10T09:00:00Z', 'mailmap', {
     '.mailmap': lines('Test User <a@example.test> <a-old@example.test>', 'Test User <a@example.test> <d@example.test>'),
     'dist/bundle.js': lines('noise', 'noise'),
+  });
+  commit(repo, OTHER_USER, '2024-01-20T09:00:00Z', 'other edits the odd names', {
+    [NEWLINE_NAME]: lines('n1', 'n2', 'n3', 'n4 other', 'n5 other'),
+    [BOM_NAME]: lines('m1', 'm2', 'm3', 'm4 other', 'm5 other'),
   });
   commit(repo, OTHER_USER, '2024-02-14T09:00:00Z', 'b edits renamed file', {
     'src/lib-b.ts': lines('b1', 'B2 other', 'b3', 'b4 feb'),

@@ -25,9 +25,9 @@ export async function touchedPaths(root: string, fromSha: CommitSha, toSha: Comm
     ],
     // A name that is not valid UTF-8 is never counted (review F-12), so it is never needed here.
     { cwd: root, separator: '\0', onInvalidUtf8: () => undefined },
+    // A record is the path exactly as git wrote it: a leading newline is part of the name.
     (record) => {
-      const path = record.replace(/^\n+/, '');
-      if (path !== '') touched.add(path);
+      if (record !== '') touched.add(record);
     },
   );
   return touched;
