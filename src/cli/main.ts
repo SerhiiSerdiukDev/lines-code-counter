@@ -22,7 +22,7 @@ import {
   touchedPaths,
 } from '../git/index.js';
 import type { Clock, GitPort, OutputPort } from '../pipeline/index.js';
-import { preflight, runAnalysis } from '../pipeline/index.js';
+import { atPoint, preflight, runAnalysis } from '../pipeline/index.js';
 import { createOutputAdapter, removePendingTemps, renderReport } from '../report/index.js';
 import { AppError, exitCodeFor, INTERNAL_EXIT_CODE } from '../shared/errors.js';
 import { parseCliArgs } from './args.js';
@@ -63,9 +63,16 @@ export async function run(argv: readonly string[], io: Io = defaultIo): Promise<
   const verbose = argv.includes('--verbose');
   let emptyWorkTree: string | undefined;
   let pinFolder: string | undefined;
-  const emptyDir = (): string => (emptyWorkTree ??= createEmptyWorkTree());
-  const pinDir = (): string => (pinFolder ??= createEmptyWorkTree());
+  let cleanedUp = false;
+  // No temporary folder is created once cleanup has run: it would never be removed (review G-05).
+  const fresh = (): string => {
+    if (cleanedUp) throw new Error('the run has ended; no temporary folder is created');
+    return createEmptyWorkTree();
+  };
+  const emptyDir = (): string => (emptyWorkTree ??= fresh());
+  const pinDir = (): string => (pinFolder ??= fresh());
   const cleanup = (): void => {
+    cleanedUp = true;
     if (emptyWorkTree !== undefined) removeEmptyWorkTree(emptyWorkTree);
     if (pinFolder !== undefined) removeEmptyWorkTree(pinFolder);
     emptyWorkTree = undefined;
@@ -103,11 +110,13 @@ export async function run(argv: readonly string[], io: Io = defaultIo): Promise<
     const output: OutputPort = createOutputAdapter();
 
     const pre = await preflight(options, configText, { git, output }, cwd);
-    // blame.ignoreRevsFile from HEAD's committed copy only (review F-10), resolved once per run.
-    const blameArgs = ignoreRevsArgs(pre.repo.root, pre.repo.headSha, pinDir);
+    // blame.ignoreRevsFile from HEAD's committed copies only (review F-10, G-02), settled before
+    // the walk so a failure is one GIT_FAILED line at HEAD and cleanup still runs (review G-05).
+    const { headSha, headDateUtc, root } = pre.repo;
+    const blameArgs = await atPoint(headDateUtc.slice(0, 7), headSha, undefined, () => ignoreRevsArgs(root, headSha, pinDir));
     const analysisGit: GitPort = {
       ...git,
-      blameCounts: async (root, sha, path) => blameCounts(root, sha, path, await blameArgs),
+      blameCounts: (repoRoot, sha, path) => blameCounts(repoRoot, sha, path, blameArgs),
     };
     const { model, timings } = await runAnalysis(pre, analysisGit, { jobs: options.jobs, clock, progress: printer.sink });
     const renderStart = clock.now();

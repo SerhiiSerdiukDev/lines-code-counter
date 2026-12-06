@@ -5,5 +5,5 @@ export { preflight } from './preflight.js';
 export type { PreflightResult } from './preflight.js';
 export { createProgress, PROGRESS_EVERY_MS, PROGRESS_START_MS } from './progress.js';
 export type { Progress } from './progress.js';
-export { runAnalysis } from './run.js';
+export { atPoint, runAnalysis } from './run.js';
 export type { AnalysisResult, PhaseTiming, RunSettings } from './run.js';

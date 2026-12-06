@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -86,9 +86,24 @@ describe('lcc end to end (built CLI)', () => {
     expect(res.stderr).toMatch(/^lcc: ".*" is inside the analysed repository ".*"; lcc never writes into it\. Choose a location outside it with --output\n$/);
   });
 
-  it('leaves no temporary folder behind', () => {
-    const before = readdirSync(tmpdir()).filter((f) => f.startsWith('lcc-empty-')).length;
-    lcc(['-o', join(out, 't.html'), repo.dir]);
-    expect(readdirSync(tmpdir()).filter((f) => f.startsWith('lcc-empty-')).length).toBe(before);
+  it('leaves no temporary folder behind, after success and after a failure mid-run (review G-05)', () => {
+    const tmp = mkdtempSync(join(out, 'tmp-'));
+    const env = { ...process.env, TMPDIR: tmp };
+    const ok = lcc(['-o', join(out, 't.html'), repo.dir], env);
+    expect(ok.status).toBe(0);
+    expect(readdirSync(tmp)).toEqual([]);
+
+    // A repository missing one blob fails during the walk, after the run's temporary folders exist.
+    const broken = createTempRepo();
+    broken.commit({ 'a.ts': 'a\n' }, { author: ada, date: '2024-01-10T00:00:00Z', message: 'one' });
+    broken.commit({ 'b.ts': 'b\n' }, { author: bob, date: '2024-02-10T00:00:00Z', message: 'two' });
+    const blob = broken.git(['rev-parse', 'HEAD:b.ts']);
+    unlinkSync(join(broken.dir, '.git', 'objects', blob.slice(0, 2), blob.slice(2)));
+    const failed = lcc(['-o', join(out, 'f.html'), broken.dir], env);
+    broken.cleanup();
+    expect(failed.status).toBe(12);
+    expect(failed.stderr.trimEnd().split('\n')).toHaveLength(1);
+    expect(readdirSync(tmp)).toEqual([]);
+    rmSync(tmp, { recursive: true, force: true });
   });
 });

@@ -61,7 +61,7 @@ async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) 
 }
 
 /** Re-raises a git failure with the sample point it happened at (contracts/cli.md §6). */
-async function atPoint<T>(month: string, sha: CommitSha, path: RelPath | undefined, step: () => Promise<T>): Promise<T> {
+export async function atPoint<T>(month: string, sha: CommitSha, path: RelPath | undefined, step: () => Promise<T>): Promise<T> {
   try {
     return await step();
   } catch (err) {

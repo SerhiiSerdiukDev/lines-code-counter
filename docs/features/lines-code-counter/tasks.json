@@ -843,7 +843,7 @@
         "test/integration/cli.run.test.ts"
       ],
       "file": "docs/features/lines-code-counter/tasks/t38-ignore-revs-all-values-and-settled-up-front.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T39",
