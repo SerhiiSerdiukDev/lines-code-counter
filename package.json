@@ -2,6 +2,7 @@
   "name": "lines-code-counter",
   "version": "0.1.0",
   "description": "Who wrote the code that is still alive: per-author line composition of a git repo over time, as one self-contained HTML report.",
+  "license": "MIT",
   "type": "module",
   "private": true,
   "bin": {
